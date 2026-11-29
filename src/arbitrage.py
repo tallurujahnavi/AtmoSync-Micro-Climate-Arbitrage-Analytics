@@ -1,180 +1,196 @@
-
 """
-AtmoSync: Micro-Climate Arbitrage Analytics
-Module: arbitrage.py
-Description: Core agronomic suitability modeling, spatial Haversine distance calculations,
-             and micro-climate arbitrage differential analytics.
+AtmoSync - Micro Climate Arbitrage Analytics
+Crop suitability scoring, climate validation and spatial analysis.
 """
 
-from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 
-# ---------- Crop Agronomic Ideal Ranges & Tolerances ----------
-# Format: variable: (ideal_low, ideal_high, tolerance_band)
-# Inside [ideal_low, ideal_high], score = 1.0; decays linearly to 0 at ideal +- tolerance.
-CROPS: Dict[str, Dict[str, Tuple[float, float, float]]] = {
+# ============================================================
+# CROP CLIMATE REQUIREMENTS
+# ============================================================
+
+CROPS = {
     "Rice": {
-        "temp": (22.0, 32.0, 10.0),
-        "hum": (60.0, 90.0, 30.0),
-        "rain": (0.0, 12.0, 10.0),
-        "uv": (3.0, 9.0, 5.0),
-    },
+    "temp": (25, 5),
+    "humidity": (75, 15),
+    "rain": (5, 5),
+    "uv": (6, 2),
+},
     "Wheat": {
-        "temp": (12.0, 25.0, 10.0),
-        "hum": (40.0, 70.0, 25.0),
-        "rain": (0.0, 4.0, 6.0),
-        "uv": (3.0, 8.0, 5.0),
-    },
-    "Cotton": {
-        "temp": (21.0, 34.0, 10.0),
-        "hum": (40.0, 75.0, 25.0),
-        "rain": (0.0, 5.0, 8.0),
-        "uv": (4.0, 10.0, 5.0),
+        "temp": (20, 5),
+        "humidity": (55, 15),
+        "rain": (100, 50),
+        "uv": (5, 2),
     },
     "Maize": {
-        "temp": (20.0, 30.0, 10.0),
-        "hum": (50.0, 80.0, 25.0),
-        "rain": (0.0, 8.0, 8.0),
-        "uv": (3.0, 9.0, 5.0),
+        "temp": (25, 5),
+        "humidity": (65, 15),
+        "rain": (150, 75),
+        "uv": (6, 2),
     },
-    "Groundnut": {
-        "temp": (22.0, 32.0, 10.0),
-        "hum": (45.0, 75.0, 25.0),
-        "rain": (0.0, 5.0, 8.0),
-        "uv": (4.0, 10.0, 5.0),
+    "Cotton": {
+        "temp": (30, 5),
+        "humidity": (60, 15),
+        "rain": (100, 50),
+        "uv": (7, 2),
     },
     "Sugarcane": {
-        "temp": (24.0, 35.0, 10.0),
-        "hum": (60.0, 85.0, 25.0),
-        "rain": (0.0, 10.0, 10.0),
-        "uv": (4.0, 10.0, 5.0),
+        "temp": (30, 5),
+        "humidity": (75, 15),
+        "rain": (250, 100),
+        "uv": (6, 2),
+    },
+    "Groundnut": {
+        "temp": (28, 5),
+        "humidity": (60, 15),
+        "rain": (100, 50),
+        "uv": (6, 2),
+    },
+    "Soybean": {
+        "temp": (25, 5),
+        "humidity": (70, 15),
+        "rain": (150, 75),
+        "uv": (6, 2),
+    },
+    "Tomato": {
+        "temp": (24, 5),
+        "humidity": (65, 15),
+        "rain": (100, 50),
+        "uv": (5, 2),
     },
 }
 
-# Agro-climatic weighting schema for Crop Suitability Index
-WEIGHTS: Dict[str, float] = {
-    "temp": 0.40,
-    "hum": 0.25,
-    "rain": 0.20,
-    "uv": 0.15,
-}
-
-COLS: Dict[str, str] = {
-    "temp": "temperature_celsius",
-    "hum": "humidity",
-    "rain": "precip_mm",
-    "uv": "uv_index",
-}
-
-# Indian agricultural crop season mapping by calendar month
-SEASONS_MAPPING: Dict[int, str] = {
-    1: "Rabi (Nov-Mar)",
-    2: "Rabi (Nov-Mar)",
-    3: "Rabi (Nov-Mar)",
-    4: "Zaid (Apr-May)",
-    5: "Zaid (Apr-May)",
-    6: "Kharif (Jun-Oct)",
-    7: "Kharif (Jun-Oct)",
-    8: "Kharif (Jun-Oct)",
-    9: "Kharif (Jun-Oct)",
-    10: "Kharif (Jun-Oct)",
-    11: "Rabi (Nov-Mar)",
-    12: "Rabi (Nov-Mar)",
-}
-
-
-def band_score(x: np.ndarray, lo: float, hi: float, tol: float) -> np.ndarray:
+def band_score(value, lo, hi, tol):
     """
-    Computes continuous agronomic suitability score.
-    Validates agronomic ranges and handles missing observations.
+    Vectorized climate band scoring.
+    Ideal range score = 1.0.
+    Outside the ideal range, score decays linearly
+    within the tolerance.
     """
-    if not np.isfinite(lo) or not np.isfinite(hi) or not np.isfinite(tol):
-        raise ValueError("Crop range values must be finite.")
 
-    if lo > hi:
-        raise ValueError("Lower ideal range cannot exceed upper range.")
+    values = np.asarray(value, dtype=float)
 
     if tol <= 0:
-        raise ValueError("Tolerance must be greater than zero.")
+        return np.where(
+            (values >= lo) & (values <= hi),
+            1.0,
+            0.0,
+        )
 
-    x_arr = np.asarray(x, dtype=float)
-
-    dist = np.where(
-        x_arr < lo,
-        lo - x_arr,
-        np.where(x_arr > hi, x_arr - hi, 0.0)
+    lower_score = np.clip(
+        1.0 - (lo - values) / tol,
+        0.0,
+        1.0,
     )
 
-    score = np.clip(1.0 - (dist / tol), 0.0, 1.0)
+    upper_score = np.clip(
+        1.0 - (values - hi) / tol,
+        0.0,
+        1.0,
+    )
 
-    # Preserve missing meteorological observations
-    score = np.where(np.isnan(x_arr), np.nan, score)
+    scores = np.where(
+        values < lo,
+        lower_score,
+        np.where(
+            values > hi,
+            upper_score,
+            1.0,
+        ),
+    )
 
-    return score
+    return scores
 
-
-def calculate_crop_suitability(df: pd.DataFrame, crop: str) -> pd.Series:
+def calculate_crop_suitability(
+    row,
+    crop_name=None,
+    crop=None,
+):
     """
-    Calculates composite Crop Suitability Index (CSI) scaled from 0 to 100.
-    Validates input data and preserves missing observations.
+    Calculate Crop Suitability Index for climate data.
+    Supports both a single row and a dataframe.
     """
-    if not isinstance(df, pd.DataFrame):
-        raise TypeError("Input must be a pandas DataFrame.")
 
-    if df.empty:
-        raise ValueError("Input DataFrame cannot be empty.")
+    if crop is not None:
+        crop_name = crop
 
-    if crop not in CROPS:
+    if crop_name not in CROPS:
         raise ValueError(
-            f"Crop '{crop}' not found in agronomic database. "
-            f"Available: {list(CROPS.keys())}"
+            f"Unknown crop: {crop_name}"
         )
 
-    crop_specs = CROPS[crop]
+    crop_data = CROPS[crop_name]
 
-    required_columns = [COLS[param] for param in crop_specs]
+    def score_row(data):
+        temp = data["temperature_celsius"]
+        humidity = data["humidity"]
 
-    missing_columns = [
-        col for col in required_columns if col not in df.columns
-    ]
-
-    if missing_columns:
-        raise KeyError(
-            f"Required meteorological columns missing: {missing_columns}"
+        rainfall = data.get(
+            "precip_mm",
+            data.get("rain_mm"),
         )
 
-    composite_score = np.zeros(len(df), dtype=float)
-    valid_rows = np.ones(len(df), dtype=bool)
+        uv = data["uv_index"]
 
-    for param, (lo, hi, tol) in crop_specs.items():
-        col_name = COLS[param]
+        if rainfall is None:
+            raise KeyError(
+                "Missing rainfall column: precip_mm or rain_mm"
+            )
 
-        values = pd.to_numeric(df[col_name], errors="coerce").to_numpy(
-            dtype=float
-        )
+        scores = [
+            band_score(
+                temp,
+                crop_data["temp"][0] - crop_data["temp"][1],
+                crop_data["temp"][0] + crop_data["temp"][1],
+                crop_data["temp"][1],
+            ),
+            band_score(
+                humidity,
+                crop_data["humidity"][0] - crop_data["humidity"][1],
+                crop_data["humidity"][0] + crop_data["humidity"][1],
+                crop_data["humidity"][1],
+            ),
+            band_score(
+                rainfall,
+                crop_data["rain"][0] - crop_data["rain"][1],
+                crop_data["rain"][0] + crop_data["rain"][1],
+                crop_data["rain"][1],
+            ),
+            band_score(
+                uv,
+                crop_data["uv"][0] - crop_data["uv"][1],
+                crop_data["uv"][0] + crop_data["uv"][1],
+                crop_data["uv"][1],
+            ),
+        ]
 
-        sub_score = band_score(values, lo, hi, tol)
+        return np.mean(scores, axis=0)
 
-        valid_rows &= np.isfinite(values)
-        composite_score += WEIGHTS[param] * np.nan_to_num(
-            sub_score, nan=0.0
-        )
+    if isinstance(row, pd.DataFrame):
+        result = row.copy()
 
-    composite_score[~valid_rows] = np.nan
+    result["CSI"] = score_row(result) * 100
+    return result["CSI"]
 
-    return pd.Series(
-        (composite_score * 100.0).round(2),
-        index=df.index,
-        name="csi"
-    )
+    if isinstance(row, pd.Series):
+        return float(score_row(row) * 100)
+
+    return score_row(row)
+
+
+# ============================================================
+# HAVERSINE DISTANCE
+# ============================================================
 
 def haversine_distance(lat1, lon1, lat2, lon2) -> float:
     """
-    Calculates great-circle distance between two geographic points in kilometers.
-    Handles scalar values and single-value Pandas Series safely.
+    Calculate the great-circle distance between two geographic
+    coordinates using the Haversine formula.
+
+    Returns distance in kilometers.
     """
 
     def convert_scalar(value):
@@ -188,19 +204,26 @@ def haversine_distance(lat1, lon1, lat2, lon2) -> float:
         return float(arr.reshape(-1)[0])
 
     lat1, lon1, lat2, lon2 = map(
-        convert_scalar, [lat1, lon1, lat2, lon2]
+        convert_scalar,
+        [lat1, lon1, lat2, lon2],
     )
 
     coordinates = [lat1, lon1, lat2, lon2]
 
     if not all(np.isfinite(value) for value in coordinates):
-        raise ValueError("Coordinates must be finite numeric values.")
+        raise ValueError(
+            "Coordinates must be finite numeric values."
+        )
 
     if not (-90 <= lat1 <= 90 and -90 <= lat2 <= 90):
-        raise ValueError("Latitude must be between -90 and 90 degrees.")
+        raise ValueError(
+            "Latitude must be between -90 and 90 degrees."
+        )
 
     if not (-180 <= lon1 <= 180 and -180 <= lon2 <= 180):
-        raise ValueError("Longitude must be between -180 and 180 degrees.")
+        raise ValueError(
+            "Longitude must be between -180 and 180 degrees."
+        )
 
     p = np.pi / 180.0
 
@@ -209,156 +232,539 @@ def haversine_distance(lat1, lon1, lat2, lon2) -> float:
 
     a = (
         np.sin(dlat / 2.0) ** 2
-        + np.cos(lat1 * p) * np.cos(lat2 * p)
+        + np.cos(lat1 * p)
+        * np.cos(lat2 * p)
         * np.sin(dlon / 2.0) ** 2
     )
 
     a = np.clip(a, 0.0, 1.0)
 
-    c = 2.0 * np.arctan2(np.sqrt(a), np.sqrt(1.0 - a))
+    c = 2.0 * np.arctan2(
+        np.sqrt(a),
+        np.sqrt(1.0 - a),
+    )
 
     return float(6371.0 * c)
 
 
-def find_microclimate_arbitrage(
-    aggregated_loc_df: pd.DataFrame,
-    origin_location: str,
-    max_radius_km: float = 500.0
-) -> Tuple[Optional[pd.Series], pd.DataFrame]:
-    """
-    Finds nearby microclimate arbitrage opportunities.
-    Validates inputs and filters invalid geographic coordinates.
-    """
-    if not isinstance(aggregated_loc_df, pd.DataFrame):
-        raise TypeError("Input must be a pandas DataFrame.")
-
-    if aggregated_loc_df.empty:
-        raise ValueError("Location DataFrame cannot be empty.")
-
-    if not np.isfinite(max_radius_km) or max_radius_km < 0:
-        raise ValueError("Radius must be a finite non-negative value.")
-
-    required_columns = [
-        "location_name", "latitude", "longitude",
-        "csi", "temp", "hum", "rain"
-    ]
-
-    missing_columns = [
-        col for col in required_columns
-        if col not in aggregated_loc_df.columns
-    ]
-
-    if missing_columns:
-        raise KeyError(f"Missing required columns: {missing_columns}")
-
-    if origin_location not in aggregated_loc_df["location_name"].values:
-        raise ValueError(
-            f"Origin location '{origin_location}' not present in dataset."
-        )
-
-    origin_row = aggregated_loc_df[
-        aggregated_loc_df["location_name"] == origin_location
-    ].iloc[0]
-
-    origin_lat = origin_row["latitude"]
-    origin_lon = origin_row["longitude"]
-
-    haversine_distance(origin_lat, origin_lon, origin_lat, origin_lon)
-
-    candidates = aggregated_loc_df[
-        aggregated_loc_df["location_name"] != origin_location
-    ].copy()
-
-    candidates["latitude"] = pd.to_numeric(
-        candidates["latitude"], errors="coerce"
-    )
-    candidates["longitude"] = pd.to_numeric(
-        candidates["longitude"], errors="coerce"
-    )
-
-    candidates = candidates.dropna(subset=["latitude", "longitude"])
-
-    candidates = candidates[
-        candidates["latitude"].between(-90, 90)
-        & candidates["longitude"].between(-180, 180)
-    ].copy()
-
-    candidates["distance_km"] = [
-        round(
-            haversine_distance(
-                origin_lat, origin_lon, r.latitude, r.longitude
-            ), 1
-        )
-        for _, r in candidates.iterrows()
-    ]
-
-    in_radius = candidates[
-        candidates["distance_km"] <= max_radius_km
-    ].copy()
-
-    in_radius["csi_gain"] = (
-        in_radius["csi"] - origin_row["csi"]
-    ).round(2)
-
-    in_radius["temp_diff_c"] = (
-        in_radius["temp"] - origin_row["temp"]
-    ).round(2)
-
-    in_radius["humidity_diff"] = (
-        in_radius["hum"] - origin_row["hum"]
-    ).round(2)
-
-    in_radius["rain_diff_mm"] = (
-        in_radius["rain"] - origin_row["rain"]
-    ).round(2)
-
-    in_radius = in_radius.sort_values(
-        by="csi_gain", ascending=False
-    ).reset_index(drop=True)
-
-    return origin_row, in_radius
+# ============================================================
+# REGIONAL ANOVA
+# ============================================================
 
 def run_regional_anova(
-    df: pd.DataFrame, group_col: str = "region"
-) -> Dict[str, float]:
+    df,
+    group_column,
+    value_column,
+):
     """
-    Performs one-way ANOVA on valid crop suitability scores.
-    Handles missing values and validates inputs.
+    Perform one-way ANOVA across regional groups.
+
+    Returns a dictionary containing F-statistic, p-value
+    and interpretation.
     """
-    if not isinstance(df, pd.DataFrame):
-        raise TypeError("Input must be a pandas DataFrame.")
 
-    if df.empty:
-        raise ValueError("Input DataFrame cannot be empty.")
+    if group_column not in df.columns:
+        raise KeyError(
+            f"Group column '{group_column}' not found."
+        )
 
-    if group_col not in df.columns:
-        raise KeyError(f"Grouping column '{group_col}' not found.")
+    if value_column not in df.columns:
+        raise KeyError(
+            f"Value column '{value_column}' not found."
+        )
 
-    if "csi" not in df.columns:
-        raise KeyError("Required column 'csi' not found.")
+    cleaned = df[[group_column, value_column]].copy()
 
-    clean_df = df[[group_col, "csi"]].copy()
-    clean_df["csi"] = pd.to_numeric(
-        clean_df["csi"], errors="coerce"
+    cleaned[value_column] = pd.to_numeric(
+        cleaned[value_column],
+        errors="coerce",
     )
-    clean_df = clean_df.dropna(subset=[group_col, "csi"])
+
+    cleaned = cleaned.dropna()
 
     groups = [
-        group["csi"].values
-        for _, group in clean_df.groupby(group_col)
-        if len(group) > 1
+        group[value_column].to_numpy(dtype=float)
+        for _, group in cleaned.groupby(group_column)
+    ]
+
+    groups = [
+        group for group in groups
+        if len(group) >= 2
     ]
 
     if len(groups) < 2:
-        return {"f_stat": 0.0, "p_val": 1.0, "significant": False}
+        return {
+            "f_statistic": None,
+            "p_value": None,
+            "interpretation": (
+                "Insufficient groups for ANOVA."
+            ),
+        }
 
-    f_stat, p_val = stats.f_oneway(*groups)
+    try:
+        f_statistic, p_value = stats.f_oneway(*groups)
 
-    if not np.isfinite(f_stat) or not np.isfinite(p_val):
-        return {"f_stat": 0.0, "p_val": 1.0, "significant": False}
+    except ValueError as exc:
+        return {
+            "f_statistic": None,
+            "p_value": None,
+            "interpretation": str(exc),
+        }
+
+    if not np.isfinite(f_statistic) or not np.isfinite(p_value):
+        return {
+            "f_statistic": None,
+            "p_value": None,
+            "interpretation": (
+                "ANOVA returned non-finite results."
+            ),
+        }
+
+    if p_value < 0.05:
+        interpretation = (
+            "Statistically significant differences "
+            "exist between regional groups."
+        )
+    else:
+        interpretation = (
+            "No statistically significant differences "
+            "were detected between regional groups."
+        )
 
     return {
-        "f_stat": float(round(f_stat, 3)),
-        "p_val": float(round(p_val, 5)),
-        "significant": bool(p_val < 0.05)
+        "f_statistic": float(f_statistic),
+        "p_value": float(p_value),
+        "interpretation": interpretation,
     }
+
+
+# ============================================================
+# CROP SUITABILITY FOR ALL CROPS
+# ============================================================
+
+def calculate_all_crop_scores(row):
+    """
+    Calculate suitability scores for all available crops
+    for a single climate observation.
+    """
+
+    results = {}
+
+    for crop_name in CROPS:
+        results[crop_name] = calculate_crop_suitability(
+            row,
+            crop_name,
+        )
+
+    return results
+
+
+# ============================================================
+# CROP RANKING
+# ============================================================
+
+def rank_crops(row):
+    """
+    Rank crops from highest to lowest climate suitability.
+    """
+
+    scores = calculate_all_crop_scores(row)
+
+    ranking = sorted(
+        scores.items(),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+
+    return ranking
+
+
+# ============================================================
+# ARBITRAGE SCORE
+# ============================================================
+
+def calculate_arbitrage_score(
+    location_score,
+    regional_average,
+):
+    """
+    Calculate climate suitability arbitrage.
+
+    Arbitrage Score = Location CSI - Regional Average CSI
+
+    This is a climate suitability comparison and not a
+    financial profit or agricultural yield prediction.
+    """
+
+    location_score = float(location_score)
+    regional_average = float(regional_average)
+
+    if not np.isfinite(location_score):
+        raise ValueError(
+            "Location score must be finite."
+        )
+
+    if not np.isfinite(regional_average):
+        raise ValueError(
+            "Regional average must be finite."
+        )
+
+    return round(
+        location_score - regional_average,
+        2,
+    )
+
+
+# ============================================================
+# REGIONAL AVERAGE
+# ============================================================
+
+def calculate_regional_average(
+    df,
+    score_column,
+):
+    """
+    Calculate the mean suitability score for a region.
+    """
+
+    if score_column not in df.columns:
+        raise KeyError(
+            f"Score column '{score_column}' not found."
+        )
+
+    values = pd.to_numeric(
+        df[score_column],
+        errors="coerce",
+    ).dropna()
+
+    if values.empty:
+        return 0.0
+
+    return float(values.mean())
+
+
+# ============================================================
+# CLIMATE DATA VALIDATION
+# ============================================================
+
+def validate_climate_row(row):
+    """
+    Validate climate values in a single data row.
+    """
+
+    required_columns = [
+        "temperature_celsius",
+        "humidity",
+        "rain_mm",
+        "uv_index",
+    ]
+
+    errors = []
+
+    for column in required_columns:
+
+        if column not in row:
+            errors.append(
+                f"Missing column: {column}"
+            )
+            continue
+
+        try:
+            value = float(row[column])
+
+            if not np.isfinite(value):
+                errors.append(
+                    f"{column} must be a finite number."
+                )
+
+        except (TypeError, ValueError):
+            errors.append(
+                f"{column} must be numeric."
+            )
+
+    if "humidity" in row:
+        try:
+            humidity = float(row["humidity"])
+
+            if not 0 <= humidity <= 100:
+                errors.append(
+                    "Humidity must be between 0 and 100."
+                )
+
+        except (TypeError, ValueError):
+            pass
+
+    if "uv_index" in row:
+        try:
+            uv = float(row["uv_index"])
+
+            if uv < 0:
+                errors.append(
+                    "UV index cannot be negative."
+                )
+
+        except (TypeError, ValueError):
+            pass
+
+    if "rain_mm" in row:
+        try:
+            rain = float(row["rain_mm"])
+
+            if rain < 0:
+                errors.append(
+                    "Rainfall cannot be negative."
+                )
+
+        except (TypeError, ValueError):
+            pass
+
+    return errors
+
+
+# ============================================================
+# SUITABILITY CLASSIFICATION
+# ============================================================
+
+def classify_suitability(score):
+    """
+    Convert numerical suitability score into a category.
+    """
+
+    score = float(score)
+
+    if not np.isfinite(score):
+        return "Invalid"
+
+    if score >= 80:
+        return "Excellent"
+
+    if score >= 60:
+        return "Good"
+
+    if score >= 40:
+        return "Moderate"
+
+    if score >= 20:
+        return "Low"
+
+    return "Poor"
+
+
+# ============================================================
+# DATAFRAME CROP SCORING
+# ============================================================
+
+def add_crop_suitability_column(
+    df,
+    crop_name,
+):
+    """
+    Add crop suitability score to a dataframe.
+    """
+
+    if crop_name not in CROPS:
+        raise ValueError(
+            f"Unknown crop: {crop_name}"
+        )
+
+    result = df.copy()
+
+    result["CSI"] = result.apply(
+        lambda row: calculate_crop_suitability(
+            row,
+            crop_name,
+        ),
+        axis=1,
+    )
+
+    result["Suitability_Category"] = result[
+        "CSI"
+    ].apply(classify_suitability)
+
+    return result
+
+
+# ============================================================
+# DISTANCE COLUMN
+# ============================================================
+
+def add_distance_column(
+    df,
+    reference_latitude,
+    reference_longitude,
+):
+    """
+    Add distance from a reference location to each
+    dataframe row.
+    """
+
+    required_columns = [
+        "latitude",
+        "longitude",
+    ]
+
+    for column in required_columns:
+        if column not in df.columns:
+            raise KeyError(
+                f"Missing coordinate column: {column}"
+            )
+
+    result = df.copy()
+
+    result["km"] = result.apply(
+        lambda row: haversine_distance(
+            reference_latitude,
+            reference_longitude,
+            row["latitude"],
+            row["longitude"],
+        ),
+        axis=1,
+    )
+
+    result["km"] = result["km"].round(2)
+
+    return result
+
+
+# ============================================================
+# DATA SUMMARY
+# ============================================================
+
+def get_climate_summary(df):
+    """
+    Return descriptive statistics for climate indicators.
+    """
+
+    climate_columns = [
+        "temperature_celsius",
+        "humidity",
+        "rain_mm",
+        "uv_index",
+    ]
+
+    available_columns = [
+        column
+        for column in climate_columns
+        if column in df.columns
+    ]
+
+    if not available_columns:
+        return pd.DataFrame()
+
+    return df[available_columns].describe()
+
+
+# ============================================================
+# TOP SUITABLE LOCATIONS
+# ============================================================
+
+def get_top_suitable_locations(
+    df,
+    crop_name,
+    top_n=10,
+):
+    """
+    Return locations sorted by crop suitability.
+    """
+
+    scored_df = add_crop_suitability_column(
+        df,
+        crop_name,
+    )
+
+    if "location_name" not in scored_df.columns:
+        if "name" in scored_df.columns:
+            scored_df["location_name"] = (
+                scored_df["name"]
+            )
+        else:
+            scored_df["location_name"] = (
+                scored_df.index.astype(str)
+            )
+
+    return scored_df.sort_values(
+        by="CSI",
+        ascending=False,
+    ).head(top_n)
+
+
+# ============================================================
+# END OF ARBITRAGE MODULE
+# ============================================================
+
+# ============================================================
+# MICROCLIMATE ARBITRAGE FINDER
+# ============================================================
+
+def find_microclimate_arbitrage(
+    loc_summary,
+    origin_location,
+    max_radius_km=300.0,
+):
+    """
+    Find nearby locations with higher crop suitability
+    than the selected origin location.
+
+    Returns:
+        origin: Selected origin row.
+        candidates: Nearby locations with higher CSI.
+    """
+
+    required_columns = [
+        "location_name",
+        "latitude",
+        "longitude",
+        "csi",
+    ]
+
+    for column in required_columns:
+        if column not in loc_summary.columns:
+            raise KeyError(
+                f"Missing required column: {column}"
+            )
+
+    if max_radius_km < 0:
+        raise ValueError(
+            "Maximum radius cannot be negative."
+        )
+
+    origin_matches = loc_summary[
+        loc_summary["location_name"] == origin_location
+    ]
+
+    if origin_matches.empty:
+        raise ValueError(
+            f"Origin location '{origin_location}' not found."
+        )
+
+    origin = origin_matches.iloc[0]
+
+    candidates = loc_summary[
+        loc_summary["location_name"] != origin_location
+    ].copy()
+
+    candidates["distance_km"] = candidates.apply(
+        lambda row: haversine_distance(
+            origin["latitude"],
+            origin["longitude"],
+            row["latitude"],
+            row["longitude"],
+        ),
+        axis=1,
+    )
+
+    candidates["csi_gain"] = (
+        candidates["csi"] - origin["csi"]
+    )
+
+    candidates = candidates[
+        (candidates["distance_km"] <= max_radius_km)
+        & (candidates["csi_gain"] > 0)
+    ].copy()
+
+    candidates = candidates.sort_values(
+        by="csi_gain",
+        ascending=False,
+    ).reset_index(drop=True)
+
+    return origin, candidates
