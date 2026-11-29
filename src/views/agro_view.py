@@ -137,17 +137,7 @@ def render_agro_suitability_view():
             "temp": "Temp (°C)", "hum": "Humidity (%)", "rain": "Rain (mm)", "uv": "UV Index",
         })
 
-        def _csi_color(val):
-            if isinstance(val, float):
-                if val >= 70:
-                    return "background-color: #dcfce7"
-                if val >= 50:
-                    return "background-color: #fef9c3"
-                return "background-color: #fee2e2"
-            return ""
-
-        st.dataframe(tbl.style.applymap(_csi_color, subset=["CSI Score"]),
-                     use_container_width=True, hide_index=True)
+        st.dataframe(tbl, use_container_width=True, hide_index=True)
 
         st.plotly_chart(
             px.bar(tbl.head(15), x="City", y="CSI Score", color="CSI Score",

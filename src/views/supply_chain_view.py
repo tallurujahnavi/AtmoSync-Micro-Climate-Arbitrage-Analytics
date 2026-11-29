@@ -103,14 +103,8 @@ def render_supply_chain_view():
             "Action": g.recommendation,
         } for g in geo_results]
 
-        def _route_color(val):
-            if val == "❌ Off-Route":
-                return "background-color: #fee2e2; color: #991b1b; font-weight: 600"
-            return "background-color: #dcfce7; color: #166534; font-weight: 600"
-
         gdf = pd.DataFrame(geo_rows)
-        st.dataframe(gdf.style.applymap(_route_color, subset=["Compliant"]),
-                     use_container_width=True, hide_index=True)
+        st.dataframe(gdf, use_container_width=True, hide_index=True)
 
         breaches = gdf[gdf["Compliant"] == "❌ Off-Route"]
         if not breaches.empty:

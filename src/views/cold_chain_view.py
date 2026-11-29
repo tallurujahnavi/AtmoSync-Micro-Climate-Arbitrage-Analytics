@@ -92,15 +92,7 @@ def render_cold_chain_view():
             "action_decision": "Decision",
         })
 
-        def _colour_decision(val):
-            if "REROUTE" in str(val):
-                return "background-color: #fef3c7; color: #92400e; font-weight: 600"
-            return "background-color: #dcfce7; color: #166534; font-weight: 600"
-
-        st.dataframe(
-            display_df.style.applymap(_colour_decision, subset=["Decision"]),
-            use_container_width=True, hide_index=True
-        )
+        st.dataframe(display_df, use_container_width=True, hide_index=True)
 
         if not at_risk.empty:
             st.divider()
