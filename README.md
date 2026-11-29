@@ -208,6 +208,10 @@ Data visualization helps understand the relationship between temperature and hum
 8. Singular dbt data-integrity SQL tests (`dbt/tests/`) and Mid-Project Review validation runner (`scripts/validate_mid_project.py`, `tests/test_mid_project_validation.py`).
 9. Baseline Streamlit Container Telemetry dashboard tab (`src/views/telemetry_view.py`, `app.py`, `tests/test_telemetry_view.py`) displaying container routes, temperature fluctuations, and excursion compliance.
 
+### Week 3 (Spoilage Arbitrage Engine & Interactive Reroute UI)
+**Implementation Tasks:**
+1. Q10 Arrhenius thermal respiration spoilage kinetics engine (`src/spoilage_engine.py`, `tests/test_spoilage_engine.py`).
+
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
   - Container temperature & humidity telemetry analyzer (`src/climate_telemetry.py`)
