@@ -1,14 +1,13 @@
 """
 AtmoSync: Commodities Trader Dashboard
-Module: views/cold_chain_view.py
-Description: Dedicated workspace for Commodities Traders to monitor container spoilage risk,
-             calculate Spoilage Arbitrage for secondary market rerouting, inspect shelf-life decay,
-             check net profits after transport fees, run delay risk simulations, and send Slack/Email alerts.
+Theme: Red/Amber — urgent trading decisions, spoilage arbitrage, risk management.
+Unique focus: MONEY. Every screen answers "should I reroute this shipment and will I profit?"
 """
 
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from iot_simulator import COMMODITY_SPECS, generate_fleet_telemetry
@@ -17,252 +16,269 @@ from tax_fuel_optimizer import STATE_APMC_CESS_RATES, compute_fiscal_arbitrage_b
 from monte_carlo_risk import MonteCarloConfig, simulate_spoilage_var, simulate_fleet_var
 from alerts import dispatch_arbitrage_alert, get_alert_history, format_slack_block_kit_payload
 
+# ── Trader colour palette (amber/red) ─────────────────────────────────────────
+_TRADER_CSS = """
+<style>
+[data-testid="stMetricValue"] { color: #b45309 !important; font-weight: 700; }
+</style>
+"""
+
 
 def render_cold_chain_view():
-    """Renders the Commodities Trader Spoilage Arbitrage workspace."""
-    st.title("💼 AtmoSync: Commodities Trader Dashboard")
-    st.caption("Live Container Spoilage Tracking, Secondary Market Rerouting & Profit Protection")
+    """Commodities Trader: Spoilage Arbitrage & Reroute Decision Platform."""
+    st.markdown(_TRADER_CSS, unsafe_allow_html=True)
 
+    # ── Header ────────────────────────────────────────────────────────────────
+    h1, h2 = st.columns([3, 1])
+    with h1:
+        st.markdown("## 💼 Commodities Trader — Arbitrage Desk")
+        st.caption("Real-time spoilage risk tracking · Secondary market rerouting · Profit protection")
+    with h2:
+        if st.button("🔄 Refresh Fleet Feed", use_container_width=True):
+            st.session_state.pop("fleet_data", None)
+            st.session_state.pop("rerouted_containers", None)
+            st.toast("Fleet telemetry & market prices refreshed!")
+
+    # ── Session state ─────────────────────────────────────────────────────────
     if "fleet_data" not in st.session_state:
         st.session_state["fleet_data"] = generate_fleet_telemetry(num_containers=8)
     if "rerouted_containers" not in st.session_state:
         st.session_state["rerouted_containers"] = set()
 
-    c_b1, _ = st.columns([1, 4])
-    with c_b1:
-        if st.button("🔄 Refresh Container Feed", use_container_width=True):
-            st.session_state["fleet_data"] = generate_fleet_telemetry(num_containers=8)
-            st.toast("Live container telemetry & market prices refreshed!")
-
     fleet_df = compute_fleet_arbitrage_summary(st.session_state["fleet_data"])
     at_risk = fleet_df[fleet_df["action_decision"].str.contains("REROUTE")]
-    tot_val = fleet_df["cargo_value_usd"].sum()
-    tot_gain = fleet_df["spoilage_arbitrage_gain_usd"].sum()
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Active Shipments", len(fleet_df))
-    m2.metric(
-        "At-Risk Containers",
-        len(at_risk),
-        delta=f"{len(at_risk)} Need Reroute" if len(at_risk) else "All Healthy",
-        delta_color="inverse" if len(at_risk) else "normal",
-    )
-    m3.metric("Total Cargo Value", f"${tot_val:,.0f}")
-    m4.metric("Potential Profit Saved", f"${tot_gain:,.2f}", delta="Spoilage Arbitrage")
+    # ── KPI strip ─────────────────────────────────────────────────────────────
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric("Active Shipments", len(fleet_df))
+    k2.metric("🚨 Needs Reroute", len(at_risk),
+              delta=f"{len(at_risk)} containers" if at_risk.empty is False else "All clear",
+              delta_color="inverse" if not at_risk.empty else "normal")
+    k3.metric("Total Cargo Value", f"${fleet_df['cargo_value_usd'].sum():,.0f}")
+    k4.metric("💰 Profit Saveable", f"${fleet_df['spoilage_arbitrage_gain_usd'].sum():,.0f}")
+    k5.metric("Avg Shelf Life Left", f"{fleet_df['hours_remaining_shelf_life'].mean():.0f} hrs")
 
-    t_desk, t_decay, t_cost, t_risk, t_alert = st.tabs([
+    st.divider()
+
+    # ── Tabs ──────────────────────────────────────────────────────────────────
+    t1, t2, t3, t4, t5 = st.tabs([
         "🚨 Live Arbitrage & Reroute",
         "📉 Shelf-Life Decay Curve",
         "💰 Profit & Transport Cost",
         "🎲 Delay & Heatwave Risk Sim",
-        "🔔 Slack & Email Alerts",
+        "🔔 Alerts & History",
     ])
 
-    # 1. Live Arbitrage & Reroute
-    with t_desk:
-        st.subheader("🚨 Spoilage Arbitrage & Reroute Decision Table")
-        st.caption(
-            "Compares what a shipment earns if it stays on the primary route vs. diverting early to a closer secondary market before goods spoil."
-        )
+    # ── Tab 1: Live Arbitrage Decision Table ──────────────────────────────────
+    with t1:
+        st.markdown("### 🚨 Spoilage Arbitrage — Reroute Decision Table")
+        st.info("🔑 **How to read this:** Compare 'Main Market Return' vs 'Backup Market Net'. If Backup > Main, approve the reroute.", icon="💡")
 
-        cols_show = [
+        display_df = fleet_df[[
             "container_id", "commodity", "origin", "primary_destination", "secondary_destination",
-            "internal_temp_celsius", "cargo_value_usd", "hours_remaining_shelf_life",
-            "hours_to_primary_market", "primary_realized_value_usd", "secondary_net_value_usd",
+            "internal_temp_celsius", "hours_remaining_shelf_life", "hours_to_primary_market",
+            "primary_realized_value_usd", "secondary_net_value_usd",
             "spoilage_arbitrage_gain_usd", "action_decision",
-        ]
-        display_df = fleet_df[cols_show].round(2).rename(columns={
-            "container_id": "Container",
-            "commodity": "Commodity",
-            "origin": "Origin",
-            "primary_destination": "Main Market",
+        ]].round(2).rename(columns={
+            "container_id": "Container", "commodity": "Commodity",
+            "origin": "Origin", "primary_destination": "Main Market",
             "secondary_destination": "Backup Market",
-            "internal_temp_celsius": "Temp (°C)",
-            "cargo_value_usd": "Cargo Value ($)",
-            "hours_remaining_shelf_life": "Shelf Life Left (hrs)",
+            "internal_temp_celsius": "Temp °C",
+            "hours_remaining_shelf_life": "Shelf Life (hrs)",
             "hours_to_primary_market": "Time to Main (hrs)",
-            "primary_realized_value_usd": "Main Market Return ($)",
-            "secondary_net_value_usd": "Backup Market Net ($)",
+            "primary_realized_value_usd": "Main Return ($)",
+            "secondary_net_value_usd": "Backup Net ($)",
             "spoilage_arbitrage_gain_usd": "Profit Saved ($)",
             "action_decision": "Decision",
         })
-        st.dataframe(display_df, use_container_width=True, hide_index=True)
+
+        def _colour_decision(val):
+            if "REROUTE" in str(val):
+                return "background-color: #fef3c7; color: #92400e; font-weight: 600"
+            return "background-color: #dcfce7; color: #166534; font-weight: 600"
+
+        st.dataframe(
+            display_df.style.applymap(_colour_decision, subset=["Decision"]),
+            use_container_width=True, hide_index=True
+        )
 
         if not at_risk.empty:
             st.divider()
-            target_id = st.selectbox("Select At-Risk Container to Reroute", at_risk["container_id"].tolist())
+            st.markdown("#### ⚡ Approve a Reroute")
+            target_id = st.selectbox("Select container to reroute", at_risk["container_id"].tolist())
             row = at_risk[at_risk["container_id"] == target_id].iloc[0]
 
-            c_info, c_action = st.columns([2, 1])
-            with c_info:
+            col_info, col_act = st.columns([2, 1])
+            with col_info:
                 st.warning(f"⚠️ **{row['container_id']} ({row['commodity']})**: {row['recommendation']}")
-                st.write(
-                    f"• **Spoilage Speed**: **{row['spoilage_rate_multiplier']}x** normal rate | "
-                    f"Remaining Shelf Life: `{row['hours_remaining_shelf_life']} hrs`"
-                )
-                st.error(f"❌ Continue to {row['primary_destination']}: **${row['primary_realized_value_usd']:,.2f}**")
-                st.success(f"✅ Divert to {row['secondary_destination']}: **${row['secondary_net_value_usd']:,.2f}**")
-
-            with c_action:
+                st.markdown(f"""
+| Field | Value |
+|---|---|
+| Spoilage Speed | **{row['spoilage_rate_multiplier']}x** normal rate |
+| Shelf Life Left | `{row['hours_remaining_shelf_life']} hrs` |
+| Time to Main Market | `{row['hours_to_primary_market']} hrs` |
+""")
+                st.error(f"❌ Stay on route → Main Market: **${row['primary_realized_value_usd']:,.2f}**")
+                st.success(f"✅ Divert now → Backup Market: **${row['secondary_net_value_usd']:,.2f}**")
+            with col_act:
                 st.metric("Net Profit Saved", f"${row['spoilage_arbitrage_gain_usd']:,.2f}")
                 if target_id in st.session_state["rerouted_containers"]:
                     st.success("✅ REROUTE APPROVED")
                 else:
-                    if st.button(f"⚡ Approve Reroute to {row['secondary_destination']}", type="primary", use_container_width=True):
+                    if st.button(f"⚡ Approve Reroute → {row['secondary_destination']}",
+                                 type="primary", use_container_width=True):
                         st.session_state["rerouted_containers"].add(target_id)
                         st.balloons()
                         st.rerun()
         else:
-            st.success("All active shipments have enough shelf life to reach their primary destination safely.")
+            st.success("✅ All shipments have enough shelf life to reach their primary market safely.")
 
-    # 2. Shelf-Life Decay Curve
-    with t_decay:
-        st.subheader("📉 How Temperature Drift Shrinks Shelf Life")
-        st.caption(
-            "Interactive Q₁₀ freshness model: test how container temperature and humidity spikes accelerate spoilage compared to ideal cooling."
-        )
+    # ── Tab 2: Shelf-Life Decay Curve ─────────────────────────────────────────
+    with t2:
+        st.markdown("### 📉 Shelf-Life Decay Simulator")
+        st.info("Adjust temperature & humidity to see how fast freshness drops. The red line is the market rejection point.", icon="🌡️")
 
-        dc1, dc2, dc3 = st.columns(3)
-        decay_comm = dc1.selectbox("Commodity", list(COMMODITY_SPECS.keys()), key="decay_comm")
-        specs = COMMODITY_SPECS[decay_comm]
+        c1, c2, c3 = st.columns(3)
+        commodity = c1.selectbox("Commodity", list(COMMODITY_SPECS.keys()))
+        specs = COMMODITY_SPECS[commodity]
         ideal_t = specs["ideal_temp_c"][1]
         base_hrs = specs["base_shelf_life_hours"]
+        sim_temp = c2.slider("Container Temp (°C)", 0.0, 35.0, float(round(ideal_t + 9, 1)), 0.5)
+        sim_hum = c3.slider("Humidity (%)", 40, 100, 88)
 
-        sim_temp = dc2.slider("Container Temperature (°C)", 0.0, 35.0, float(round(ideal_t + 9.0, 1)), 0.5)
-        sim_hum = dc3.slider("Container Humidity (%)", 40, 100, 88, 1)
-
-        mult = calculate_spoilage_rate_multiplier(decay_comm, sim_temp, float(sim_hum))
+        mult = calculate_spoilage_rate_multiplier(commodity, sim_temp, float(sim_hum))
         rem_hrs = round(base_hrs / max(mult, 1.0), 1)
 
-        s1, s2, s3 = st.columns(3)
-        s1.metric("Normal Shelf Life", f"{base_hrs:.0f} hrs", delta=f"Ideal: {specs['ideal_temp_c'][0]}–{ideal_t}°C")
-        s2.metric("Spoilage Speed Multiplier", f"{mult}x")
-        s3.metric("Remaining Shelf Life", f"{rem_hrs} hrs", delta=f"{rem_hrs - base_hrs:.1f} hrs change")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Normal Shelf Life", f"{base_hrs:.0f} hrs", delta=f"Ideal: {specs['ideal_temp_c'][0]}–{ideal_t}°C")
+        m2.metric("Spoilage Speed", f"{mult}x", delta="faster than normal" if mult > 1 else "normal")
+        m3.metric("Actual Shelf Life Now", f"{rem_hrs} hrs",
+                  delta=f"{rem_hrs - base_hrs:.1f} hrs", delta_color="inverse")
 
         hrs = np.linspace(0, base_hrs, 80)
-        norm_decay = np.clip(100.0 - (hrs / base_hrs) * 100.0, 0, 100)
-        drift_decay = np.clip(100.0 - (hrs / (base_hrs / max(mult, 1.0))) * 100.0, 0, 100)
-
-        k_df = pd.DataFrame({
+        df_decay = pd.DataFrame({
             "Hours in Transit": np.concatenate([hrs, hrs]),
-            "Freshness Quality (%)": np.concatenate([norm_decay, drift_decay]),
-            "Condition": [f"Ideal Cooling ({ideal_t}°C)"] * 80 + [f"Simulated Drift ({sim_temp}°C)"] * 80,
+            "Freshness Quality (%)": np.concatenate([
+                np.clip(100 - (hrs / base_hrs) * 100, 0, 100),
+                np.clip(100 - (hrs / (base_hrs / max(mult, 1.0))) * 100, 0, 100),
+            ]),
+            "Condition": [f"Ideal Cooling ({ideal_t}°C)"] * 80 + [f"Actual ({sim_temp}°C)"] * 80,
         })
-        chart = px.line(k_df, x="Hours in Transit", y="Freshness Quality (%)", color="Condition")
-        chart.add_hline(y=20, line_dash="dash", line_color="red", annotation_text="Market Rejection Limit (20%)")
-        st.plotly_chart(chart, use_container_width=True)
+        fig = px.line(df_decay, x="Hours in Transit", y="Freshness Quality (%)", color="Condition",
+                      color_discrete_sequence=["#16a34a", "#dc2626"])
+        fig.add_hline(y=20, line_dash="dash", line_color="#b45309",
+                      annotation_text="Market Rejection Limit (20%)")
+        fig.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.02))
+        st.plotly_chart(fig, use_container_width=True)
 
-    # 3. Profit & Transport Cost Breakdown
-    with t_cost:
-        st.subheader("💰 Net Profit After Fuel, Tolls & Mandi Fees")
-        st.caption(
-            "Checks whether rerouting to a secondary market stays profitable after deducting diesel fuel, highway tolls, state market fees, and carbon cost."
-        )
+    # ── Tab 3: Profit & Transport Cost ────────────────────────────────────────
+    with t3:
+        st.markdown("### 💰 Net Profit After Fuel, Tolls & Market Fees")
+        st.info("See exactly how much profit remains after diesel, highway tolls, state market fees, and carbon levy.", icon="📊")
 
-        tx1, tx2, tx3, tx4 = st.columns(4)
-        tx_cid = tx1.selectbox("Select Container", fleet_df["container_id"].tolist(), key="tx_cid")
-        selected_row = fleet_df[fleet_df["container_id"] == tx_cid].iloc[0]
-        tx_state = tx2.selectbox("Backup Market State", [k for k in STATE_APMC_CESS_RATES.keys() if k != "Default"], key="tx_state")
-        tx_surcharge = tx3.slider("Diesel Price Multiplier", 0.85, 1.50, 1.05, 0.05, key="tx_fuel")
-        tx_dist = float(selected_row.get("dist_to_secondary_km", 120.0))
-        tx4.metric("Reroute Distance", f"{tx_dist:.0f} km")
+        r1, r2, r3 = st.columns(3)
+        cid = r1.selectbox("Container", fleet_df["container_id"].tolist())
+        sel = fleet_df[fleet_df["container_id"] == cid].iloc[0]
+        state = r2.selectbox("Backup Market State", [k for k in STATE_APMC_CESS_RATES if k != "Default"])
+        fuel_mult = r3.slider("Diesel Price Multiplier", 0.85, 1.50, 1.05, 0.05)
 
         fiscal = compute_fiscal_arbitrage_breakdown(
-            container_id=tx_cid,
-            target_market=str(selected_row.get("secondary_destination", "Regional Mandi")),
-            target_state=tx_state,
-            distance_km=tx_dist,
-            gross_salvage_usd=float(selected_row.get("secondary_net_value_usd", 25000.0)),
-            fuel_surcharge_multiplier=tx_surcharge,
+            container_id=cid,
+            target_market=str(sel.get("secondary_destination", "Regional Mandi")),
+            target_state=state,
+            distance_km=float(sel.get("dist_to_secondary_km", 120.0)),
+            gross_salvage_usd=float(sel.get("secondary_net_value_usd", 25000.0)),
+            fuel_surcharge_multiplier=fuel_mult,
         )
 
-        fc1, fc2, fc3, fc4 = st.columns(4)
-        fc1.metric("Backup Market Sale", f"${fiscal.gross_salvage_value_usd:,.2f}")
-        fc2.metric("Transport & Market Fees", f"${fiscal.total_transit_deductions_usd:,.2f}")
-        fc3.metric("Final Net Profit", f"${fiscal.net_realized_arbitrage_usd:,.2f}")
-        fc4.metric("Profit Retained", f"{fiscal.margin_retention_pct}%")
+        f1, f2, f3, f4 = st.columns(4)
+        f1.metric("Backup Market Sale", f"${fiscal.gross_salvage_value_usd:,.2f}")
+        f2.metric("Total Deductions", f"${fiscal.total_transit_deductions_usd:,.2f}")
+        f3.metric("Net Profit", f"${fiscal.net_realized_arbitrage_usd:,.2f}")
+        f4.metric("Margin Retained", f"{fiscal.margin_retention_pct}%")
 
         cost_df = pd.DataFrame({
-            "Expense": ["Diesel Fuel", "Highway Tolls", f"State Market Fee ({tx_state})", "Carbon Fee"],
-            "Cost ($ USD)": [fiscal.fuel_cost_usd, fiscal.toll_fees_usd, fiscal.apmc_mandi_cess_usd, fiscal.carbon_tax_levy_usd],
+            "Expense": ["Diesel Fuel", "Highway Tolls", f"APMC Fee ({state})", "Carbon Levy"],
+            "Cost ($ USD)": [fiscal.fuel_cost_usd, fiscal.toll_fees_usd,
+                             fiscal.apmc_mandi_cess_usd, fiscal.carbon_tax_levy_usd],
         })
-        st.plotly_chart(
-            px.bar(cost_df, x="Expense", y="Cost ($ USD)", color="Expense", title=f"Reroute Expense Breakdown — {tx_cid}"),
-            use_container_width=True,
-        )
+        fig2 = px.bar(cost_df, x="Expense", y="Cost ($ USD)", color="Expense",
+                      color_discrete_sequence=["#dc2626", "#f97316", "#eab308", "#84cc16"],
+                      title=f"Reroute Cost Breakdown — {cid}")
+        fig2.update_layout(showlegend=False)
+        st.plotly_chart(fig2, use_container_width=True)
 
-    # 4. Delay & Heatwave Risk Simulator
-    with t_risk:
-        st.subheader("🎲 Delay & Heatwave Loss Simulator (1,000 Trips)")
-        st.caption(
-            "Runs 1,000 random trip simulations with weather spikes to estimate average loss, worst-case loss, and needed pre-cooling time."
-        )
+    # ── Tab 4: Delay & Heatwave Risk Simulator ────────────────────────────────
+    with t4:
+        st.markdown("### 🎲 Delay & Heatwave Loss Simulator")
+        st.info("Runs 1,000 trip simulations with random weather spikes to estimate average and worst-case losses.", icon="⛈️")
 
-        mc1, mc2, mc3, mc4 = st.columns(4)
-        mc_comm = mc1.selectbox("Commodity", list(COMMODITY_SPECS.keys()), key="mc_comm")
-        mc_val = mc2.number_input("Cargo Value ($ USD)", min_value=5000, max_value=250000, value=45000, step=5000, key="mc_val")
-        mc_hrs = mc3.slider("Route Duration (hrs)", 12, 120, 48, 4, key="mc_hrs")
-        mc_heat = mc4.slider("Heatwave Chance (%)", 0, 50, 12, 2, key="mc_heat") / 100.0
+        s1, s2, s3, s4 = st.columns(4)
+        mc_comm = s1.selectbox("Commodity", list(COMMODITY_SPECS.keys()), key="mc_c")
+        mc_val = s2.number_input("Cargo Value ($)", 5000, 250000, 45000, 5000)
+        mc_hrs = s3.slider("Route Duration (hrs)", 12, 120, 48, 4)
+        mc_heat = s4.slider("Heatwave Chance (%)", 0, 50, 12, 2) / 100.0
 
         mc_res = simulate_spoilage_var(MonteCarloConfig(
-            commodity=mc_comm,
-            cargo_value_usd=float(mc_val),
+            commodity=mc_comm, cargo_value_usd=float(mc_val),
             transit_hours=float(mc_hrs),
             ambient_mean_c=COMMODITY_SPECS[mc_comm]["ideal_temp_c"][1] + 2.5,
-            heatwave_prob=mc_heat,
-            n_simulations=1000,
+            heatwave_prob=mc_heat, n_simulations=1000,
         ))
 
         r1, r2, r3, r4 = st.columns(4)
-        r1.metric("Chance of Spoilage", f"{mc_res.spoilage_probability_pct}%", delta=f"Risk: {mc_res.risk_tier}")
-        r2.metric("Average Expected Loss", f"${mc_res.expected_loss_usd:,.2f}")
-        r3.metric("Worst-Case Loss (95%)", f"${mc_res.var_95_usd:,.2f}", delta=f"99% Case: ${mc_res.var_99_usd:,.0f}")
-        r4.metric("Recommended Pre-Cooling", f"{mc_res.recommended_precool_hours} hrs")
+        r1.metric("Spoilage Probability", f"{mc_res.spoilage_probability_pct}%",
+                  delta=f"Risk: {mc_res.risk_tier}")
+        r2.metric("Avg Expected Loss", f"${mc_res.expected_loss_usd:,.0f}")
+        r3.metric("Worst-Case (95%)", f"${mc_res.var_95_usd:,.0f}")
+        r4.metric("Pre-Cool Advised", f"{mc_res.recommended_precool_hours} hrs")
 
-        fig_mc = px.histogram(
-            x=mc_res.simulated_losses_usd,
-            nbins=25,
-            title=f"Simulated Loss Distribution Across 1,000 Trips ({mc_comm})",
-            labels={"x": "Estimated Loss ($ USD)", "y": "Number of Trips"},
-            color_discrete_sequence=["#e15759"],
+        fig3 = px.histogram(
+            x=mc_res.simulated_losses_usd, nbins=30,
+            title=f"Loss Distribution — 1,000 Simulated Trips ({mc_comm})",
+            labels={"x": "Estimated Loss ($)", "y": "Number of Trips"},
+            color_discrete_sequence=["#dc2626"],
         )
-        fig_mc.add_vline(x=mc_res.var_95_usd, line_dash="dash", line_color="black", annotation_text="95% Worst-Case")
-        st.plotly_chart(fig_mc, use_container_width=True)
+        fig3.add_vline(x=mc_res.var_95_usd, line_dash="dash", line_color="#1e40af",
+                       annotation_text="95% Worst-Case")
+        st.plotly_chart(fig3, use_container_width=True)
 
         fleet_var = simulate_fleet_var(fleet_df, n_simulations=300)
         fv1, fv2, fv3 = st.columns(3)
-        fv1.metric("Total Fleet Avg Risk Loss", f"${fleet_var['portfolio_expected_loss_usd']:,.2f}")
-        fv2.metric("Fleet 95% Worst-Case Loss", f"${fleet_var['portfolio_var_95_usd']:,.2f}")
+        fv1.metric("Fleet Avg Risk Loss", f"${fleet_var['portfolio_expected_loss_usd']:,.0f}")
+        fv2.metric("Fleet 95% Worst-Case", f"${fleet_var['portfolio_var_95_usd']:,.0f}")
         fv3.metric("Highest Risk Container", fleet_var["highest_risk_container"] or "N/A")
 
-    # 5. Automated Slack & Email Alerts
-    with t_alert:
-        st.subheader("🔔 Automated Slack & Email Arbitrage Alerts")
-        st.caption("Triggers instant Slack and Email notifications whenever a container crosses spoilage thresholds.")
+    # ── Tab 5: Alerts & History ───────────────────────────────────────────────
+    with t5:
+        st.markdown("### 🔔 Automated Slack & Email Alerts")
+        st.info("Trigger instant Slack/Email notifications when a container crosses spoilage thresholds.", icon="📡")
 
         if not at_risk.empty:
             tgt = at_risk.iloc[0]
-            st.info(f"Top Alert Candidate: **{tgt['container_id']} ({tgt['commodity']})** — Potential Savings: **${tgt['spoilage_arbitrage_gain_usd']:,.2f}**")
-            ca1, ca2 = st.columns(2)
-            with ca1:
+            st.warning(f"Top alert: **{tgt['container_id']} ({tgt['commodity']})** — Potential saving: **${tgt['spoilage_arbitrage_gain_usd']:,.2f}**")
+            a1, a2 = st.columns(2)
+            with a1:
                 if st.button("🚀 Send Slack Alert", type="primary", use_container_width=True):
                     res = dispatch_arbitrage_alert(tgt.to_dict(), tgt.to_dict(), channel="slack")
                     st.success(f"✅ Slack alert sent (ID: {res['alert_id']})")
-            with ca2:
+            with a2:
                 if st.button("📧 Send Email Alert", use_container_width=True):
                     res = dispatch_arbitrage_alert(tgt.to_dict(), tgt.to_dict(), channel="email")
-                    st.success(f"✅ Email alert delivered (ID: {res['alert_id']})")
+                    st.success(f"✅ Email delivered (ID: {res['alert_id']})")
 
-            with st.expander("Preview Slack Notification Payload (JSON)"):
+            with st.expander("📋 Preview Slack Payload (JSON)"):
                 st.json(format_slack_block_kit_payload(tgt.to_dict(), tgt.to_dict()))
         else:
-            st.success("No active spoilage alerts right now — all containers are within safe limits.")
+            st.success("✅ No active spoilage alerts — all containers within safe limits.")
 
         history = get_alert_history(limit=8)
         if history:
-            st.markdown("#### 📜 Dispatched Alert History")
+            st.markdown("#### 📜 Alert History")
             st.dataframe(
-                pd.DataFrame(history)[["alert_id", "dispatched_at", "container_id", "commodity", "arbitrage_gain_usd", "target_diversion", "status"]],
-                use_container_width=True,
-                hide_index=True,
+                pd.DataFrame(history)[[
+                    "alert_id", "dispatched_at", "container_id",
+                    "commodity", "arbitrage_gain_usd", "target_diversion", "status"
+                ]],
+                use_container_width=True, hide_index=True,
             )

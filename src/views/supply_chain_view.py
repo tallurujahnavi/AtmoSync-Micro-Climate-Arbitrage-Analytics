@@ -1,9 +1,7 @@
 """
-AtmoSync: Supply Chain & Data Pipeline Monitor
-Module: views/supply_chain_view.py
-Description: Dedicated workspace for Supply Chain Analysts covering live container GPS routes,
-             IoT sensor health & noise filtering, Kafka-Snowflake-dbt pipeline checks,
-             food waste & carbon savings, and downloadable reports with role access logs.
+AtmoSync: Supply Chain Analyst — Operations & Pipeline Monitor
+Theme: Blue — systems, infrastructure, data integrity, compliance.
+Unique focus: OPERATIONS. Every screen answers "is the pipeline healthy and are our trucks on route?"
 """
 
 import pandas as pd
@@ -21,56 +19,76 @@ from esg_sustainability import compute_fleet_esg_summary, generate_esg_executive
 from reports import generate_fleet_csv, generate_audit_report
 from audit_logger import GLOBAL_AUDIT_LEDGER, authorize_action
 
+_SC_CSS = """
+<style>
+[data-testid="stMetricValue"] { color: #1d4ed8 !important; font-weight: 700; }
+</style>
+"""
+
 
 def render_supply_chain_view():
-    """Renders the Supply Chain Analyst & Data Pipeline Monitoring workspace."""
-    st.title("🚚 AtmoSync: Supply Chain & Pipeline Monitor")
-    st.caption("Live Route Tracking, IoT Sensor Health, Kafka-Snowflake-dbt Pipeline & Sustainability Impact")
+    """Supply Chain Analyst: GPS routes, IoT health, Kafka pipeline, ESG, reports."""
+    st.markdown(_SC_CSS, unsafe_allow_html=True)
 
+    # ── Header ────────────────────────────────────────────────────────────────
+    h1, h2 = st.columns([3, 1])
+    with h1:
+        st.markdown("## 🚚 Supply Chain Analyst — Operations Monitor")
+        st.caption("GPS route compliance · IoT sensor health · Kafka→Snowflake→dbt pipeline · Sustainability reporting")
+    with h2:
+        if st.button("🔄 Refresh GPS & Sensor Feed", use_container_width=True):
+            st.session_state.pop("fleet_data", None)
+            st.toast("GPS feed and IoT sensor stream updated!")
+
+    # ── Session state ─────────────────────────────────────────────────────────
     if "fleet_data" not in st.session_state:
         st.session_state["fleet_data"] = generate_fleet_telemetry(num_containers=8)
-
-    c_b1, _ = st.columns([1, 4])
-    with c_b1:
-        if st.button("🔄 Refresh GPS & Sensor Stream", use_container_width=True):
-            st.session_state["fleet_data"] = generate_fleet_telemetry(num_containers=8)
-            st.toast("Container GPS and IoT sensor stream updated!")
 
     fleet_df = compute_fleet_arbitrage_summary(st.session_state["fleet_data"])
     geo_results, geo_summary = audit_fleet_geofencing(fleet_df)
     calibrated_df, cal_audit = calibrate_fleet_telemetry(fleet_df)
     dq_scorecard = audit_dataset_quality(fleet_df)
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Tracked Containers", len(fleet_df))
-    m2.metric(
-        "On-Route Compliance",
-        f"{geo_summary['compliance_rate_pct']}%",
-        delta=f"{geo_summary['breach_count']} Off-Route" if geo_summary["breach_count"] else "All On Route",
-        delta_color="inverse" if geo_summary["breach_count"] else "normal",
-    )
-    m3.metric("Sensor Health Score", f"{cal_audit['mean_confidence_score'] * 100:.0f}%")
-    m4.metric("Clean Data Rate", f"{dq_scorecard.data_quality_score_pct}%", delta=f"{dq_scorecard.quarantined_records_count} Rejected")
+    # ── KPI strip ─────────────────────────────────────────────────────────────
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric("Tracked Containers", len(fleet_df))
+    k2.metric("Route Compliance",
+              f"{geo_summary['compliance_rate_pct']}%",
+              delta=f"{geo_summary['breach_count']} off-route" if geo_summary["breach_count"] else "All on route",
+              delta_color="inverse" if geo_summary["breach_count"] else "normal")
+    k3.metric("Sensor Health", f"{cal_audit['mean_confidence_score'] * 100:.0f}%")
+    k4.metric("Clean Data Rate", f"{dq_scorecard.data_quality_score_pct}%",
+              delta=f"{dq_scorecard.quarantined_records_count} rejected",
+              delta_color="inverse" if dq_scorecard.quarantined_records_count else "normal")
+    k5.metric("False Alarms Avoided", cal_audit["false_positives_prevented"])
 
-    t_geo, t_cal, t_pipe, t_esg, t_rep = st.tabs([
-        "🗺️ Live Route & Corridor Check",
-        "🌡️ IoT Sensor Health Check",
-        "⚙️ Kafka-Snowflake-dbt Pipeline",
-        "🌱 Food Saved & Carbon Impact",
-        "📋 Reports & Role Access Log",
+    st.divider()
+
+    # ── Tabs ──────────────────────────────────────────────────────────────────
+    t1, t2, t3, t4, t5 = st.tabs([
+        "🗺️ Live GPS Route Check",
+        "🌡️ IoT Sensor Health",
+        "⚙️ Kafka→Snowflake→dbt",
+        "🌱 ESG & Carbon Impact",
+        "📋 Reports & Audit Log",
     ])
 
-    # 1. Live Route & Corridor Check
-    with t_geo:
-        st.subheader("🗺️ Live Container GPS Map & Highway Corridor Check")
-        st.caption(f"Verifies each truck stays within 35 km of assigned highways ({', '.join(FREIGHT_CORRIDORS.keys())}).")
+    # ── Tab 1: GPS Route Check ────────────────────────────────────────────────
+    with t1:
+        st.markdown("### 🗺️ Live Container GPS Map & Highway Corridor Compliance")
+        st.info(
+            f"Each truck must stay within **35 km** of its assigned freight corridor "
+            f"({', '.join(list(FREIGHT_CORRIDORS.keys())[:4])}…). "
+            "Off-route containers are flagged for intervention.",
+            icon="🛣️"
+        )
 
         scatter_fn = getattr(px, "scatter_map", None) or px.scatter_mapbox
         fig_map = scatter_fn(
             fleet_df, lat="current_latitude", lon="current_longitude",
             color="origin", size="cargo_tonnage", hover_name="container_id",
             hover_data=["commodity", "primary_destination", "dist_to_secondary_km"],
-            zoom=4.5, height=440,
+            zoom=4.5, height=460,
         )
         key = "map_style" if hasattr(px, "scatter_map") else "mapbox_style"
         fig_map.update_layout(**{key: "open-street-map"}, margin=dict(l=0, r=0, t=20, b=0))
@@ -78,121 +96,217 @@ def render_supply_chain_view():
 
         geo_rows = [{
             "Container": g.container_id,
-            "Assigned Corridor": g.corridor_name,
-            "Distance Off-Route (km)": g.cross_track_deviation_km,
+            "Corridor": g.corridor_name,
+            "Off-Route (km)": g.cross_track_deviation_km,
             "Status": g.status,
-            "On Track": "✅ Yes" if g.is_compliant else "❌ Off-Route",
-            "Next Step": g.recommendation,
+            "Compliant": "✅ Yes" if g.is_compliant else "❌ Off-Route",
+            "Action": g.recommendation,
         } for g in geo_results]
-        st.dataframe(pd.DataFrame(geo_rows), use_container_width=True, hide_index=True)
 
-    # 2. IoT Sensor Health Check
-    with t_cal:
-        st.subheader("🌡️ IoT Sensor Noise Filtering & Drift Check")
-        st.caption("Filters bumpy road vibration (>1.2g) and adjusts drifting temperature readings so false spoilage alerts aren't triggered.")
+        def _route_color(val):
+            if val == "❌ Off-Route":
+                return "background-color: #fee2e2; color: #991b1b; font-weight: 600"
+            return "background-color: #dcfce7; color: #166534; font-weight: 600"
 
-        sc1, sc2, sc3, sc4 = st.columns(4)
-        sc1.metric("Signal Accuracy", f"{cal_audit['mean_confidence_score'] * 100:.0f}%")
-        sc2.metric("Vibration Filtered", cal_audit["vibration_damped_count"])
-        sc3.metric("Sensor Drift Fixed", cal_audit["drift_detected_count"])
-        sc4.metric("False Alarms Avoided", cal_audit["false_positives_prevented"])
+        gdf = pd.DataFrame(geo_rows)
+        st.dataframe(gdf.style.applymap(_route_color, subset=["Compliant"]),
+                     use_container_width=True, hide_index=True)
+
+        breaches = gdf[gdf["Compliant"] == "❌ Off-Route"]
+        if not breaches.empty:
+            st.error(f"⚠️ {len(breaches)} container(s) off their assigned highway corridor!")
+        else:
+            st.success("✅ All containers are within their assigned freight corridors.")
+
+    # ── Tab 2: IoT Sensor Health ──────────────────────────────────────────────
+    with t2:
+        st.markdown("### 🌡️ IoT Sensor Noise Filtering & Drift Detection")
+        st.info(
+            "Road vibration (>1.2g) and temperature sensor drift are automatically filtered "
+            "to prevent false spoilage alerts reaching the Trader dashboard.",
+            icon="🔧"
+        )
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Signal Accuracy", f"{cal_audit['mean_confidence_score'] * 100:.0f}%")
+        m2.metric("Vibration Events Filtered", cal_audit["vibration_damped_count"])
+        m3.metric("Sensor Drift Corrected", cal_audit["drift_detected_count"])
+        m4.metric("False Alarms Blocked", cal_audit["false_positives_prevented"])
 
         fig_cal = px.bar(
-            calibrated_df,
-            x="container_id",
+            calibrated_df, x="container_id",
             y=["internal_temp_celsius", "calibrated_temp_celsius"],
             barmode="group",
             title="Raw Sensor Reading vs. Cleaned Temperature (°C)",
-            color_discrete_map={"internal_temp_celsius": "#ff7f0e", "calibrated_temp_celsius": "#2ca02c"},
+            labels={"container_id": "Container", "value": "Temperature (°C)", "variable": "Reading"},
+            color_discrete_map={
+                "internal_temp_celsius": "#f97316",
+                "calibrated_temp_celsius": "#2563eb",
+            },
         )
         st.plotly_chart(fig_cal, use_container_width=True)
 
-        cal_cols = ["container_id", "commodity", "internal_temp_celsius", "calibrated_temp_celsius", "vibration_g", "vibration_damped", "drift_detected", "sensor_health", "telemetry_confidence"]
-        st.dataframe(calibrated_df[[c for c in cal_cols if c in calibrated_df.columns]].round(2), use_container_width=True, hide_index=True)
+        cal_cols = [
+            "container_id", "commodity", "internal_temp_celsius", "calibrated_temp_celsius",
+            "vibration_g", "vibration_damped", "drift_detected", "sensor_health", "telemetry_confidence",
+        ]
+        st.dataframe(
+            calibrated_df[[c for c in cal_cols if c in calibrated_df.columns]].round(2),
+            use_container_width=True, hide_index=True,
+        )
 
-    # 3. Kafka-Snowflake-dbt Pipeline Monitor
-    with t_pipe:
-        st.subheader("⚙️ Data Pipeline Health: Kafka → Snowflake → dbt")
-        st.caption("Tests streaming event ingestion speed, SQL model calculation latency, and bad-packet filtering before storing in Snowflake.")
+    # ── Tab 3: Kafka→Snowflake→dbt Pipeline ───────────────────────────────────
+    with t3:
+        st.markdown("### ⚙️ Data Pipeline Health Monitor: Kafka → Snowflake → dbt")
+        st.info(
+            "Test real streaming throughput, SQL model latency, and bad-packet rejection "
+            "before data reaches the analyst dashboards.",
+            icon="🔁"
+        )
 
-        col_p1, col_p2 = st.columns(2)
-        with col_p1:
-            if st.button("🚀 Test Kafka Stream (500 IoT Events)", type="primary", use_container_width=True):
+        p1, p2 = st.columns(2)
+        with p1:
+            st.markdown("**Kafka Streaming Benchmark**")
+            st.caption("Streams 500 simulated IoT events and measures throughput & consumer lag.")
+            if st.button("🚀 Run Kafka Stream Test (500 events)", type="primary", use_container_width=True):
                 bench = run_pipeline_benchmark(events_to_stream=500)
-                b1, b2 = st.columns(2)
-                b1.metric("Streaming Speed", f"{bench['overall_throughput_events_per_sec']:,} msg/s")
-                b2.metric("Queue Backlog (Lag)", f"{bench['final_consumer_lag']} msg", delta="Zero Lag")
-                st.success(f"✅ {bench['validation_grade']} — Loaded {bench['events_landed_in_dwh']} rows in {bench['total_elapsed_seconds']}s")
-        with col_p2:
-            if st.button("⏱️ Check Calculation Speed (dbt / Python)", use_container_width=True):
+                b1, b2, b3 = st.columns(3)
+                b1.metric("Throughput", f"{bench['overall_throughput_events_per_sec']:,} msg/s")
+                b2.metric("Consumer Lag", f"{bench['final_consumer_lag']} msg")
+                b3.metric("Rows Loaded", bench["events_landed_in_dwh"])
+                st.success(f"✅ Grade: **{bench['validation_grade']}** — completed in {bench['total_elapsed_seconds']}s")
+
+        with p2:
+            st.markdown("**dbt / Python Model Latency**")
+            st.caption("Runs 50 spoilage and geospatial calculations and checks SLA compliance (<10ms).")
+            if st.button("⏱️ Run SLA Latency Check (50 runs)", use_container_width=True):
                 sla = audit_pipeline_sla_benchmarks(num_runs=50)
-                s1, s2 = st.columns(2)
-                s1.metric("Spoilage Model Avg Time", f"{sla['kinetics_avg_latency_ms']} ms", delta="Target <10ms" if sla["kinetics_sla_compliant"] else "Slow")
-                s2.metric("Distance Calc Avg Time", f"{sla['geospatial_avg_latency_ms']} ms", delta="Target <10ms" if sla["geospatial_sla_compliant"] else "Slow")
-                st.info(f"Pipeline Status: **{sla['system_status']}** ({sla['benchmark_runs']} test runs)")
+                s1, s2, s3 = st.columns(3)
+                s1.metric("Spoilage Model", f"{sla['kinetics_avg_latency_ms']} ms",
+                          delta="✅ SLA met" if sla["kinetics_sla_compliant"] else "❌ Slow")
+                s2.metric("Geospatial Calc", f"{sla['geospatial_avg_latency_ms']} ms",
+                          delta="✅ SLA met" if sla["geospatial_sla_compliant"] else "❌ Slow")
+                s3.metric("Status", sla["system_status"])
 
         st.divider()
-        st.markdown("#### 🧹 Data Cleaning & Faulty Sensor Filter")
+        st.markdown("#### 🧹 Data Quality & Faulty Packet Rejection")
         dq1, dq2, dq3 = st.columns(3)
         dq1.metric("Packets Checked", dq_scorecard.total_records_checked)
         dq2.metric("Valid Packets", dq_scorecard.clean_records_count)
-        dq3.metric("Blocked Bad Packets", dq_scorecard.quarantined_records_count)
+        dq3.metric("Quarantined", dq_scorecard.quarantined_records_count)
 
-        st.write("Test what happens when a broken IoT sensor sends an invalid reading:")
-        dc1, dc2, dc3 = st.columns(3)
-        test_temp = dc1.number_input("Test Sensor Temp (°C)", -100.0, 200.0, 95.0)
-        test_hum = dc2.number_input("Test Humidity (%)", -10.0, 150.0, 85.0)
-        test_ton = dc3.number_input("Cargo Weight (Tonnes)", -10.0, 50.0, 18.0)
-        res_pkt = validate_telemetry_packet({
-            "container_id": "TEST-SENSOR-01", "commodity": "Hass Avocados",
-            "internal_temp_celsius": test_temp, "internal_humidity_percent": test_hum,
-            "vibration_g": 0.4, "cargo_tonnage": test_ton, "cargo_value_usd": 35000.0,
+        st.markdown("#### 🔬 Test a Faulty Sensor Reading")
+        st.caption("Simulate what happens when a broken IoT unit sends out-of-range data.")
+        tc1, tc2, tc3 = st.columns(3)
+        t_temp = tc1.number_input("Sensor Temp (°C)", -100.0, 200.0, 95.0, step=1.0)
+        t_hum = tc2.number_input("Humidity (%)", -10.0, 150.0, 85.0, step=1.0)
+        t_ton = tc3.number_input("Cargo Weight (Tonnes)", -10.0, 50.0, 18.0, step=0.5)
+        pkt = validate_telemetry_packet({
+            "container_id": "TEST-01", "commodity": "Hass Avocados",
+            "internal_temp_celsius": t_temp, "internal_humidity_percent": t_hum,
+            "vibration_g": 0.4, "cargo_tonnage": t_ton, "cargo_value_usd": 35000.0,
         })
-        if res_pkt.is_valid:
-            st.success("✅ Valid sensor reading — accepted into Snowflake raw table.")
+        if pkt.is_valid:
+            st.success("✅ Valid reading — accepted into Snowflake raw table.")
         else:
-            st.error(f"🚫 Rejected into Error Queue! Issues found: `{' | '.join(res_pkt.violations)}`")
+            st.error(f"🚫 Rejected to Error Queue! Violations: `{'  |  '.join(pkt.violations)}`")
 
-    # 4. Food Saved & Carbon Impact
-    with t_esg:
-        st.subheader("🌱 Food Waste Prevention & Carbon Impact")
-        st.caption("Measures how many tonnes of food and CO₂ emissions are saved by rerouting containers before spoilage.")
+    # ── Tab 4: ESG & Carbon Impact ────────────────────────────────────────────
+    with t4:
+        st.markdown("### 🌱 Food Waste Prevention & Carbon Footprint")
+        st.info(
+            "Measures how many tonnes of food and CO₂ emissions are avoided "
+            "by rerouting containers before they spoil.",
+            icon="♻️"
+        )
 
-        esg_summary = compute_fleet_esg_summary(fleet_df)
+        esg = compute_fleet_esg_summary(fleet_df)
         e1, e2, e3, e4 = st.columns(4)
-        e1.metric("Food Saved", f"{esg_summary.total_food_saved_tonnes:,.1f} tonnes")
-        e2.metric("Net CO₂ Saved", f"{esg_summary.net_carbon_saved_co2e_tonnes:,.1f} t CO2e", delta=f"${esg_summary.total_carbon_credit_value_usd:,.2f} Credit Est.")
-        e3.metric("Sustainability Score", f"{esg_summary.fleet_esg_score} / 100")
-        e4.metric("Rating", esg_summary.esg_tier)
+        e1.metric("🥬 Food Saved", f"{esg.total_food_saved_tonnes:,.1f} tonnes")
+        e2.metric("🌍 Net CO₂ Saved", f"{esg.net_carbon_saved_co2e_tonnes:,.1f} t CO₂e",
+                  delta=f"${esg.total_carbon_credit_value_usd:,.2f} credit value")
+        e3.metric("🏆 ESG Score", f"{esg.fleet_esg_score} / 100")
+        e4.metric("Rating", esg.esg_tier)
 
-        chart_data = pd.DataFrame({
-            "Impact Category": ["Avoided Food-Waste Emissions", "Extra Reroute Fuel Emissions", "Net CO2 Saved"],
-            "Tonnes CO2e": [esg_summary.total_avoided_methane_co2e_tonnes, esg_summary.total_transit_emissions_co2e_tonnes, esg_summary.net_carbon_saved_co2e_tonnes],
+        chart_df = pd.DataFrame({
+            "Impact Category": [
+                "Food-Waste Emissions Avoided",
+                "Extra Reroute Fuel Used",
+                "Net CO₂ Benefit",
+            ],
+            "Tonnes CO₂e": [
+                esg.total_avoided_methane_co2e_tonnes,
+                esg.total_transit_emissions_co2e_tonnes,
+                esg.net_carbon_saved_co2e_tonnes,
+            ],
         })
-        st.plotly_chart(px.bar(chart_data, x="Impact Category", y="Tonnes CO2e", color="Impact Category", title="Carbon Emissions Avoided vs. Reroute Fuel (t CO2e)"), use_container_width=True)
-        st.download_button("📜 Download Sustainability Report (.md)", data=generate_esg_executive_report(esg_summary), file_name="atmosync_sustainability_report.md", mime="text/markdown", use_container_width=True)
+        st.plotly_chart(
+            px.bar(chart_df, x="Impact Category", y="Tonnes CO₂e", color="Impact Category",
+                   color_discrete_sequence=["#16a34a", "#dc2626", "#2563eb"],
+                   title="Carbon Emissions: Avoided vs Reroute Fuel (t CO₂e)"),
+            use_container_width=True,
+        )
+        st.download_button(
+            "📜 Download Sustainability Report (.md)",
+            data=generate_esg_executive_report(esg),
+            file_name="atmosync_esg_report.md",
+            mime="text/markdown",
+            use_container_width=True,
+        )
 
-    # 5. Reports & Role Access Log
-    with t_rep:
-        st.subheader("📋 Export Fleet Data & Role Access Verification")
+    # ── Tab 5: Reports & Audit Log ────────────────────────────────────────────
+    with t5:
+        st.markdown("### 📋 Fleet Reports & Role-Based Access Audit")
+        st.info(
+            "Download container data and audit reports. The access log verifies "
+            "that only authorised roles can perform sensitive actions.",
+            icon="🔐"
+        )
+
         audit = generate_audit_report(fleet_df, auditor_name="Supply Chain Analyst")
         fleet_csv = generate_fleet_csv(fleet_df)
 
-        st.info(f"Report ID: `{audit['report_id']}` | Verification Checksum: `{audit['integrity_hash'][:16]}...`")
+        st.markdown(f"**Report ID:** `{audit['report_id']}`  |  "
+                    f"**Integrity Hash:** `{audit['integrity_hash'][:20]}…`")
+
         d1, d2 = st.columns(2)
-        d1.download_button("📥 Download Container Data (.csv)", data=fleet_csv, file_name=f"atmosync_fleet_{audit['report_id']}.csv", mime="text/csv", use_container_width=True)
-        d2.download_button("📜 Download Summary Audit (.md)", data=audit["markdown_content"], file_name=f"{audit['report_id']}_summary.md", mime="text/markdown", use_container_width=True)
+        d1.download_button(
+            "📥 Download Container Data (.csv)",
+            data=fleet_csv,
+            file_name=f"atmosync_fleet_{audit['report_id']}.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+        d2.download_button(
+            "📜 Download Audit Summary (.md)",
+            data=audit["markdown_content"],
+            file_name=f"{audit['report_id']}_summary.md",
+            mime="text/markdown",
+            use_container_width=True,
+        )
 
         st.divider()
-        st.markdown("#### 🔐 Role-Based Access Test Log")
-        st.caption("Demonstrates how AtmoSync permits supply chain actions while blocking trader-only price reroutes.")
+        st.markdown("#### 🔐 RBAC Access Control Test")
+        st.caption(
+            "Demonstrates that Supply Chain Analysts can export reports "
+            "but cannot approve Trader reroutes."
+        )
         user_email = st.session_state.get("user", {}).get("email", "anita@atmosync.org")
         user_role = st.session_state.get("user", {}).get("role", "Supply Chain Analyst")
-        c_sec1, c_sec2 = st.columns(2)
-        if c_sec1.button("✅ Test Allowed Action (Export CSV Report)", use_container_width=True):
-            authorize_action(user_email, user_role, "EXPORT_COMPLIANCE_REPORT", audit["report_id"], "Supply Chain Analyst")
-        if c_sec2.button("🚫 Test Restricted Action (Approve Trader Reroute)", use_container_width=True):
-            authorize_action(user_email, user_role, "EXECUTE_TRADER_REROUTE", "CONT-001", "Commodities Trader")
 
-        sec_summary = GLOBAL_AUDIT_LEDGER.get_audit_summary()
-        st.write(f"Logged Actions: **{sec_summary['total_events_logged']}** | Blocked Attempts: **{sec_summary['incidents_blocked']}** | Log Status: **{'✅ Verified' if sec_summary['chain_integrity_verified'] else '❌ Modified'}**")
+        c1, c2 = st.columns(2)
+        if c1.button("✅ Test: Export Compliance Report (Allowed)", use_container_width=True):
+            authorize_action(user_email, user_role, "EXPORT_COMPLIANCE_REPORT",
+                             audit["report_id"], "Supply Chain Analyst")
+            st.success("✅ Action permitted and logged.")
+        if c2.button("🚫 Test: Approve Trader Reroute (Blocked)", use_container_width=True):
+            authorize_action(user_email, user_role, "EXECUTE_TRADER_REROUTE",
+                             "CONT-001", "Commodities Trader")
+            st.error("🚫 Action blocked — Trader-only permission required.")
+
+        summary = GLOBAL_AUDIT_LEDGER.get_audit_summary()
+        st.markdown(f"""
+| Logged Actions | Blocked Attempts | Chain Integrity |
+|---|---|---|
+| **{summary['total_events_logged']}** | **{summary['incidents_blocked']}** | **{'✅ Verified' if summary['chain_integrity_verified'] else '❌ Tampered'}** |
+""")
