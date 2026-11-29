@@ -101,13 +101,20 @@ def load_dataset(file_path: Optional[str] = None) -> Tuple[pd.DataFrame, bool]:
         raise ValueError("CSV file contains no data rows.")
     if len(df.columns) == 0:
         raise ValueError("CSV file contains no columns.")
-
     duplicate_count = df.duplicated().sum()
 
     if duplicate_count > 0:
         print(f"[WARNING] Dataset contains {duplicate_count} duplicate rows.")
     else:
         print("[AtmoSync Data Loader] No duplicate rows found.")
+
+    missing_values = df.isnull().sum()
+    missing_total = int(missing_values.sum())
+
+    if missing_total > 0:
+        print(f"[WARNING] Dataset contains {missing_total} missing values.")
+    else:
+        print("[AtmoSync Data Loader] No missing values found.")
 
     return df, is_synthetic
 
