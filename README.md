@@ -206,6 +206,7 @@ Data visualization helps understand the relationship between temperature and hum
 6. Snowflake Cloud DWH DDL (`sql/snowflake_schema.sql`), stage `COPY INTO` seed script (`sql/snowflake_seed_load.sql`), storage/pricing CSV seeds (`data/commodity_pricing.csv`, `data/commodity_storage_profiles.csv`), and staging loader (`src/warehouse_loader.py`, `tests/test_snowflake_schema.py`, `tests/test_warehouse_loader.py`).
 7. dbt Core project configuration and SQL staging models (`dbt/dbt_project.yml`, `dbt/models/staging/`, `tests/test_dbt_staging.py`) for Mid-Project pipeline validation.
 8. Singular dbt data-integrity SQL tests (`dbt/tests/`) and Mid-Project Review validation runner (`scripts/validate_mid_project.py`, `tests/test_mid_project_validation.py`).
+9. Baseline Streamlit Container Telemetry dashboard tab (`src/views/telemetry_view.py`, `app.py`, `tests/test_telemetry_view.py`) displaying container routes, temperature fluctuations, and excursion compliance.
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
