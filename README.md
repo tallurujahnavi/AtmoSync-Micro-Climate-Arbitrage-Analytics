@@ -297,3 +297,24 @@ arbitrage discovery through an interactive dashboard.
 The application allows users to explore climate patterns, compare
 regional conditions, inspect seasonal trends, and identify potential
 agricultural arbitrage opportunities using distance-based analysis.
+
+@"
+
+## Data Quality & Validation
+
+AtmoSync includes data validation and inspection features to improve the reliability of weather datasets:
+
+- **Missing Value Detection:** Identifies missing values across dataset columns.
+- **Duplicate Detection:** Checks for duplicate records and reports their count.
+- **Dataset Structure Inspection:** Summarizes rows, columns, locations, countries, and available date fields.
+- **Date Range Analysis:** Extracts valid date ranges from supported date columns.
+- **Data Dictionary Generation:** Provides column names, data types, null counts, null percentages, sample values, units, and descriptions.
+- **Input Validation:** Checks dataset availability, file format, and data integrity before processing.
+
+These validation checks help improve data quality and reliability before climate suitability calculations and spatial analysis.
+
+## Testing
+
+The project includes automated tests for crop suitability scoring, spatial distance calculations, and micro-climate arbitrage analysis.
+
+"@ | Add-Content README.md
