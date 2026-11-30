@@ -211,6 +211,7 @@ Data visualization helps understand the relationship between temperature and hum
 ### Week 3 (Spoilage Arbitrage Engine & Interactive Reroute UI)
 **Implementation Tasks:**
 1. Q10 Arrhenius thermal respiration spoilage kinetics engine (`src/spoilage_engine.py`, `tests/test_spoilage_engine.py`).
+2. Spoilage Arbitrage reroute optimizer — secondary-market net value, haulage cost, breakeven distance, and reroute decisions (`src/reroute_optimizer.py`, `tests/test_reroute_optimizer.py`).
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
