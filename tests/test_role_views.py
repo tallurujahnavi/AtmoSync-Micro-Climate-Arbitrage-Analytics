@@ -61,6 +61,19 @@ class TestRoleViewSeparation(unittest.TestCase):
         # Ensure shared analytical switcher radio was removed
         self.assertNotIn("st.sidebar.radio", src)
 
+    def test_src_module_registry_complete(self):
+        import __init__ as pkg
+        self.assertTrue(hasattr(pkg, "MODULE_REGISTRY"))
+        self.assertGreaterEqual(len(pkg.MODULE_REGISTRY), 19)
+        for mod_name in pkg.MODULE_REGISTRY:
+            __import__(mod_name)
+
+    def test_role_views_include_export_controls(self):
+        for role, path in VIEW_FILES.items():
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertIn("download_button", content, f"{role} view should expose CSV/report export")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

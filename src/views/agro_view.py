@@ -146,6 +146,14 @@ def render_agro_suitability_view():
             use_container_width=True,
         )
 
+        st.download_button(
+            f"📥 Download {crop} Suitability Rankings (.csv)",
+            data=tbl.to_csv(index=False),
+            file_name=f"atmosync_{crop.lower().replace(' ', '_')}_csi_rankings.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+
     # ── Tab 2: Suitability Map ────────────────────────────────────────────────
     with tabs[1]:
         st.markdown("### 🗺️ Regional Crop Suitability Map")

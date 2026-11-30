@@ -15,6 +15,7 @@ from spoilage_arbitrage import compute_fleet_arbitrage_summary, calculate_spoila
 from tax_fuel_optimizer import STATE_APMC_CESS_RATES, compute_fiscal_arbitrage_breakdown
 from monte_carlo_risk import MonteCarloConfig, simulate_spoilage_var, simulate_fleet_var
 from alerts import dispatch_arbitrage_alert, get_alert_history, format_slack_block_kit_payload
+from reports import generate_fleet_csv
 
 # ── Trader colour palette (amber/red) ─────────────────────────────────────────
 _TRADER_CSS = """
@@ -124,6 +125,29 @@ def render_cold_chain_view():
                         st.rerun()
         else:
             st.success("✅ All shipments have enough shelf life to reach their primary market safely.")
+
+        # ── Export Section ────────────────────────────────────────────────────
+        st.divider()
+        st.markdown("#### 📥 Export Arbitrage Data")
+        ex1, ex2 = st.columns(2)
+        with ex1:
+            csv_data = display_df.to_csv(index=False)
+            st.download_button(
+                "📥 Download Arbitrage Table (.csv)",
+                data=csv_data,
+                file_name="atmosync_arbitrage_decisions.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+        with ex2:
+            full_csv = generate_fleet_csv(fleet_df)
+            st.download_button(
+                "📥 Download Full Fleet Data (.csv)",
+                data=full_csv,
+                file_name="atmosync_fleet_telemetry.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
 
     # ── Tab 2: Shelf-Life Decay Curve ─────────────────────────────────────────
     with t2:
