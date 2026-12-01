@@ -133,6 +133,8 @@ def evaluate_container_arbitrage(container_row: pd.Series) -> Dict:
 
 def compute_fleet_arbitrage_summary(telemetry_df: pd.DataFrame) -> pd.DataFrame:
     """Processes entire fleet DataFrame and attaches spoilage arbitrage analytics."""
+    if telemetry_df is None or telemetry_df.empty:
+        return pd.DataFrame()
     evaluations = [evaluate_container_arbitrage(row) for _, row in telemetry_df.iterrows()]
     eval_df = pd.DataFrame(evaluations)
     merged = pd.merge(telemetry_df, eval_df, on=["container_id", "commodity"])
