@@ -212,6 +212,7 @@ Data visualization helps understand the relationship between temperature and hum
 **Implementation Tasks:**
 1. Q10 Arrhenius thermal respiration spoilage kinetics engine (`src/spoilage_engine.py`, `tests/test_spoilage_engine.py`).
 2. Spoilage Arbitrage reroute optimizer — secondary-market net value, haulage cost, breakeven distance, and reroute decisions (`src/reroute_optimizer.py`, `tests/test_reroute_optimizer.py`).
+3. dbt Spoilage Arbitrage fact mart (`dbt/models/marts/fct_spoilage_arbitrage.sql`, `dbt/models/marts/schema.yml`, `tests/test_dbt_marts.py`) computing $Q_{10}$ degradation, residual shelf-life, and best secondary-market arbitrage gain in SQL.
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**

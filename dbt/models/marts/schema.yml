@@ -1,0 +1,186 @@
+version: 2
+
+models:
+  - name: fct_spoilage_arbitrage
+    description: >
+      Per-container spoilage arbitrage fact table. Applies Q10 Arrhenius thermal
+      degradation kinetics and humidity sensitivity from stg_telemetry_enriched,
+      then evaluates rerouting to the best secondary market using
+      stg_commodity_pricing. One row per container, keyed to the secondary market
+      that maximises net arbitrage gain after haulage costs.
+    config:
+      materialized: table
+      tags:
+        - marts
+        - spoilage
+        - arbitrage
+
+    columns:
+      - name: event_id
+        description: Unique telemetry event identifier (source surrogate key).
+        tests:
+          - not_null
+
+      - name: container_id
+        description: Cold-chain container identifier. One row per container in this mart.
+        tests:
+          - not_null
+          - unique
+
+      - name: event_timestamp
+        description: UTC timestamp of the telemetry reading used for this record.
+        tests:
+          - not_null
+
+      - name: commodity
+        description: Agricultural commodity carried in the container.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Avocado", "Banana", "Mango", "Strawberry", "Tomato"]
+
+      - name: tonnage_mt
+        description: Cargo weight in metric tonnes.
+        tests:
+          - not_null
+
+      - name: route_name
+        description: Shipping route identifier (e.g. ROUTE_A).
+        tests:
+          - not_null
+
+      - name: origin
+        description: Origin port or city name.
+
+      - name: destination
+        description: Primary destination market name.
+
+      - name: progress_pct
+        description: Percentage of route already completed at time of reading (0–100).
+        tests:
+          - not_null
+
+      - name: temperature_c
+        description: Observed container temperature in Celsius.
+        tests:
+          - not_null
+
+      - name: humidity_pct
+        description: Observed relative humidity percentage inside the container.
+        tests:
+          - not_null
+
+      - name: compressor_status
+        description: Compressor state — ON, OFF, or FAULT.
+
+      - name: door_open
+        description: Boolean flag indicating whether the container door was open.
+
+      - name: fault_injected
+        description: Boolean flag indicating a simulated fault event.
+
+      - name: is_temp_excursion
+        description: True when observed temperature falls outside the commodity safe band.
+
+      - name: is_hum_excursion
+        description: True when observed humidity falls outside the commodity safe band.
+
+      - name: is_vibration_excursion
+        description: True when recorded vibration exceeds the commodity maximum.
+
+      - name: t_ideal_c
+        description: Ideal midpoint temperature derived from commodity storage profile.
+        tests:
+          - not_null
+
+      - name: q10_thermal_multiplier
+        description: >
+          Q10 Arrhenius multiplier: POWER(q10_factor, (T_actual - T_ideal) / 10).
+          Values > 1 indicate accelerated spoilage; = 1 at ideal temperature.
+        tests:
+          - not_null
+
+      - name: humidity_multiplier
+        description: >
+          Humidity penalty factor: 1 + alpha * |RH_actual - RH_ideal|.
+          Values > 1 indicate humidity-induced degradation.
+        tests:
+          - not_null
+
+      - name: degradation_multiplier
+        description: >
+          Combined degradation rate = q10_thermal_multiplier * humidity_multiplier.
+          Shelf life is divided by this value to compute degraded_shelf_life_hours.
+        tests:
+          - not_null
+
+      - name: degraded_shelf_life_hours
+        description: Effective shelf life (hours) after applying the degradation multiplier.
+        tests:
+          - not_null
+
+      - name: transit_hours_consumed
+        description: Approximate shelf-life hours already consumed during transit.
+        tests:
+          - not_null
+
+      - name: remaining_shelf_life_hours
+        description: >
+          Remaining usable shelf life on arrival (hours). Clamped at 0.
+          Containers with < 12 h remaining are excluded from reroute recommendations.
+        tests:
+          - not_null
+
+      - name: value_retention_ratio
+        description: >
+          Fraction of original cargo value still recoverable (0.0–1.0).
+          Computed as remaining_shelf_life / base_shelf_life.
+        tests:
+          - not_null
+
+      - name: primary_price_usd_per_mt
+        description: Primary market spot price in USD per metric tonne.
+
+      - name: primary_cargo_value_usd
+        description: Gross cargo value at the primary market spot price (USD).
+
+      - name: secondary_market
+        description: >
+          Name of the secondary market recommended for rerouting.
+          Selected as the market that maximises net_arbitrage_gain_usd.
+
+      - name: reroute_distance_km
+        description: >
+          Euclidean distance (km) from the container's current GPS position to the
+          recommended secondary market. Approximation: 1 degree ≈ 111 km.
+
+      - name: haulage_cost_usd
+        description: Total haulage cost (USD) for the reroute leg.
+
+      - name: secondary_revenue_usd
+        description: Gross revenue if cargo is sold at the secondary market (USD).
+
+      - name: net_arbitrage_gain_usd
+        description: >
+          Net financial gain from rerouting:
+          secondary_revenue - primary_revenue - haulage_cost.
+          Negative values mean rerouting is not financially viable.
+
+      - name: reroute_recommended
+        description: >
+          Boolean. True when net_arbitrage_gain_usd > 0 AND
+          remaining_shelf_life_hours > 12. This is the actionable signal.
+
+      - name: spoilage_risk_tier
+        description: >
+          Risk tier based on degradation_multiplier:
+          LOW (< 1.5) | MEDIUM (1.5–2.0) | HIGH (2.0–3.0) | CRITICAL (≥ 3.0).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+      - name: dbt_loaded_at
+        description: Timestamp when this record was materialized by dbt.
+        tests:
+          - not_null
