@@ -213,5 +213,102 @@ def benchmark_stream_pipeline(
     }
 
 
+def run_consumer_lag_benchmark(
+    steps_per_container: int = 50,
+    num_partitions: int = 4,
+    group_ids: Optional[Sequence[str]] = None,
+    batch_size: int = 100,
+    lag_threshold: int = 0,
+    seed: int = 2026,
+) -> Dict[str, Any]:
+    """
+    Runs a multi-group streaming throughput and consumer-lag benchmark.
+
+    Publishes simulated fleet events, drains them in fixed-size batches across
+    each consumer group, and reports per-group lag progression, partition
+    balance, throughput (events/sec), and SLA compliance.
+    """
+    if batch_size <= 0:
+        raise ValueError("batch_size must be > 0.")
+    if lag_threshold < 0:
+        raise ValueError("lag_threshold must be >= 0.")
+
+    groups = list(
+        group_ids
+        or (
+            "atmosync-staging-ingest",
+            "atmosync-spoilage-scorer",
+            "atmosync-alert-router",
+        )
+    )
+    if not groups:
+        raise ValueError("group_ids must contain at least one consumer group.")
+
+    t_start = time.perf_counter()
+    sim = IoTSimulator(seed=seed)
+    events = sim.simulate_fleet(
+        default_fleet_configs(), steps=steps_per_container, interval_minutes=15
+    )
+
+    broker = InMemoryKafkaBroker(num_partitions=num_partitions)
+    producer = TelemetryProducer(broker)
+    receipts = producer.send_batch(events)
+
+    partition_counts: Dict[int, int] = {p: 0 for p in range(num_partitions)}
+    for part_idx, _offset in receipts:
+        partition_counts[part_idx] = partition_counts.get(part_idx, 0) + 1
+
+    group_reports: Dict[str, Dict[str, Any]] = {}
+    for gid in groups:
+        consumer = TelemetryConsumer(broker, group_id=gid)
+        batches = 0
+        valid_total = 0
+        dlq_total = 0
+        lag_history: List[int] = [
+            broker.get_consumer_lag(DEFAULT_TELEMETRY_TOPIC, gid)["total_lag"]
+        ]
+
+        while broker.get_consumer_lag(DEFAULT_TELEMETRY_TOPIC, gid)["total_lag"] > 0:
+            valid, dlq = consumer.consume_batch(max_records=batch_size)
+            batches += 1
+            valid_total += len(valid)
+            dlq_total += len(dlq)
+            lag_history.append(
+                broker.get_consumer_lag(DEFAULT_TELEMETRY_TOPIC, gid)["total_lag"]
+            )
+            if not valid and not dlq:
+                break
+
+        final_lag = broker.get_consumer_lag(DEFAULT_TELEMETRY_TOPIC, gid)
+        group_reports[gid] = {
+            "batches_processed": batches,
+            "valid_consumed": valid_total,
+            "dlq_routed": dlq_total,
+            "initial_lag": lag_history[0],
+            "final_lag": final_lag["total_lag"],
+            "per_partition_final_lag": final_lag["per_partition_lag"],
+            "lag_history": lag_history,
+            "within_sla": final_lag["total_lag"] <= lag_threshold,
+        }
+
+    elapsed_sec = max(1e-6, time.perf_counter() - t_start)
+    max_final_lag = max(rep["final_lag"] for rep in group_reports.values())
+
+    return {
+        "events_published": len(events),
+        "num_partitions": num_partitions,
+        "partition_distribution": partition_counts,
+        "batch_size": batch_size,
+        "lag_threshold": lag_threshold,
+        "consumer_groups": group_reports,
+        "max_final_lag": max_final_lag,
+        "all_groups_within_sla": max_final_lag <= lag_threshold,
+        "elapsed_ms": round(elapsed_sec * 1000.0, 2),
+        "throughput_events_per_sec": round(
+            (len(events) * len(groups)) / elapsed_sec, 1
+        ),
+    }
+
+
 if __name__ == "__main__":
     print(json.dumps(benchmark_stream_pipeline(), indent=2))
