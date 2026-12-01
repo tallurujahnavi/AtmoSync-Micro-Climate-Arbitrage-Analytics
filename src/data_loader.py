@@ -5,10 +5,10 @@ Description: Beginner-friendly, robust data loading and structural inspection
              for Phase 1 data understanding.
 """
 
-from multiprocessing.reduction import duplicate
 import os
 from pathlib import Path
 from typing import Dict, Tuple, Optional
+
 import pandas as pd
 import numpy as np
 
@@ -48,9 +48,24 @@ DATA_DICTIONARY_DEFINITIONS = {
 }
 
 
-def find_dataset_path(preferred_path: str = "data/raw/GlobalWeatherRepository.csv") -> Tuple[str, bool]:
+# Required climate columns for AtmoSync analysis
+REQUIRED_CLIMATE_COLUMNS = [
+    "location_name",
+    "latitude",
+    "longitude",
+    "temperature_celsius",
+    "humidity",
+    "precip_mm",
+    "uv_index"
+]
+
+
+def find_dataset_path(
+    preferred_path: str = "data/raw/GlobalWeatherRepository.csv"
+) -> Tuple[str, bool]:
     """
-    Locates the dataset, checking for real Kaggle CSV first, then falling back to synthetic.
+    Locates the dataset, checking for real Kaggle CSV first,
+    then falling back to synthetic data.
     Returns: (resolved_path, is_synthetic)
     """
     base_dir = Path(__file__).resolve().parent.parent
@@ -64,11 +79,13 @@ def find_dataset_path(preferred_path: str = "data/raw/GlobalWeatherRepository.cs
     else:
         raise FileNotFoundError(
             f"No dataset found at {kaggle_csv} or {synthetic_csv}. "
-            f"Please place 'GlobalWeatherRepository.csv' into 'data/raw/'."
+            "Please place 'GlobalWeatherRepository.csv' into 'data/raw/'."
         )
 
 
-def load_dataset(file_path: Optional[str] = None) -> Tuple[pd.DataFrame, bool]:
+def load_dataset(
+    file_path: Optional[str] = None
+) -> Tuple[pd.DataFrame, bool]:
     """
     Loads raw CSV dataset into a pandas DataFrame with validation.
     """
@@ -99,15 +116,35 @@ def load_dataset(file_path: Optional[str] = None) -> Tuple[pd.DataFrame, bool]:
 
     if df.empty:
         raise ValueError("CSV file contains no data rows.")
+
     if len(df.columns) == 0:
         raise ValueError("CSV file contains no columns.")
-    duplicate_count = df.duplicated().sum()
+
+    # Required column validation
+    missing_columns = [
+        col for col in REQUIRED_CLIMATE_COLUMNS
+        if col not in df.columns
+    ]
+
+    if missing_columns:
+        print(
+            f"[WARNING] Required climate columns missing: "
+            f"{missing_columns}"
+        )
+    else:
+        print(
+            "[AtmoSync Data Loader] Required climate columns verified."
+        )
+
+    # Duplicate row detection
+    duplicate_count = int(df.duplicated().sum())
 
     if duplicate_count > 0:
         print(f"[WARNING] Dataset contains {duplicate_count} duplicate rows.")
     else:
         print("[AtmoSync Data Loader] No duplicate rows found.")
 
+    # Missing value detection
     missing_values = df.isnull().sum()
     missing_total = int(missing_values.sum())
 
@@ -183,7 +220,8 @@ def inspect_dataset_structure(df: pd.DataFrame) -> Dict:
 
 def generate_data_dictionary(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Constructs a professional Data Dictionary Table for documentation and deliverables.
+    Constructs a professional Data Dictionary Table
+    for documentation and deliverables.
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError("Input must be a pandas DataFrame.")
@@ -229,7 +267,9 @@ def generate_data_dictionary(df: pd.DataFrame) -> pd.DataFrame:
 
 if __name__ == "__main__":
     df, is_syn = load_dataset()
+
     info = inspect_dataset_structure(df)
+
     print("\n--- DATASET INSPECTION SUMMARY ---")
     for k, v in info.items():
         print(f"  {k}: {v}")
