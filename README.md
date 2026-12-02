@@ -318,3 +318,20 @@ These validation checks help improve data quality and reliability before climate
 The project includes automated tests for crop suitability scoring, spatial distance calculations, and micro-climate arbitrage analysis.
 
 "@ | Add-Content README.md
+
+## Climate Data Range Validation
+
+AtmoSync performs range-based validation on important climate and geographical attributes before further analysis.
+
+The validation checks include:
+
+- **Temperature:** Checks whether temperature values fall between -90°C and 60°C.
+- **Humidity:** Validates relative humidity values between 0% and 100%.
+- **Precipitation:** Identifies negative rainfall values.
+- **UV Index:** Checks UV index values between 0 and 20.
+- **Latitude:** Validates geographical coordinates between -90 and 90 degrees.
+- **Longitude:** Validates geographical coordinates between -180 and 180 degrees.
+
+Non-numeric values are converted to missing values during numeric validation. Invalid values are reported through warning messages.
+
+These checks help identify potentially incorrect climate observations before crop suitability calculations.
