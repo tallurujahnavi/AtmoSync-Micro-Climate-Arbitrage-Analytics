@@ -74,6 +74,14 @@ class TestRoleViewSeparation(unittest.TestCase):
                 content = f.read()
             self.assertIn("download_button", content, f"{role} view should expose CSV/report export")
 
+    def test_app_py_has_unique_role_themes(self):
+        app_path = os.path.join(os.path.dirname(__file__), "..", "app.py")
+        with open(app_path, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("ROLE_THEME_CONFIG", src)
+        for role in ["Commodities Trader", "Agronomist", "Supply Chain Analyst"]:
+            self.assertIn(f'"{role}"', src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

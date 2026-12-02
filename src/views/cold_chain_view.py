@@ -7,7 +7,6 @@ Unique focus: MONEY. Every screen answers "should I reroute this shipment and wi
 import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 
 from iot_simulator import COMMODITY_SPECS, generate_fleet_telemetry
@@ -75,7 +74,24 @@ def render_cold_chain_view():
         st.markdown("### 🚨 Spoilage Arbitrage — Reroute Decision Table")
         st.info("🔑 **How to read this:** Compare 'Main Market Return' vs 'Backup Market Net'. If Backup > Main, approve the reroute.", icon="💡")
 
-        display_df = fleet_df[[
+        fc1, fc2 = st.columns(2)
+        comm_opts = ["All Commodities"] + sorted(fleet_df["commodity"].unique().tolist())
+        sel_comm = fc1.selectbox("Filter by Commodity", comm_opts, key="trader_comm_filter")
+        sel_status = fc2.selectbox(
+            "Filter by Decision",
+            ["All Shipments", "Reroute Recommended Only", "Safe on Primary Route"],
+            key="trader_decision_filter",
+        )
+
+        filtered_fleet = fleet_df.copy()
+        if sel_comm != "All Commodities":
+            filtered_fleet = filtered_fleet[filtered_fleet["commodity"] == sel_comm]
+        if sel_status == "Reroute Recommended Only":
+            filtered_fleet = filtered_fleet[filtered_fleet["action_decision"].str.contains("REROUTE")]
+        elif sel_status == "Safe on Primary Route":
+            filtered_fleet = filtered_fleet[~filtered_fleet["action_decision"].str.contains("REROUTE")]
+
+        display_df = filtered_fleet[[
             "container_id", "commodity", "origin", "primary_destination", "secondary_destination",
             "internal_temp_celsius", "hours_remaining_shelf_life", "hours_to_primary_market",
             "primary_realized_value_usd", "secondary_net_value_usd",
