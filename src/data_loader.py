@@ -1,3 +1,4 @@
+
 """
 AtmoSync: Micro-Climate Arbitrage Analytics
 Module: data_loader.py
@@ -13,7 +14,6 @@ import pandas as pd
 import numpy as np
 
 
-# Standard column dictionary for Kaggle Global Weather Repository & AtmoSync project
 DATA_DICTIONARY_DEFINITIONS = {
     "country": ("object", "Name of the country", "Categorical"),
     "location_name": ("object", "Name of the monitored city/location", "Categorical"),
@@ -48,7 +48,6 @@ DATA_DICTIONARY_DEFINITIONS = {
 }
 
 
-# Required climate columns for AtmoSync analysis
 REQUIRED_CLIMATE_COLUMNS = [
     "location_name",
     "latitude",
@@ -63,11 +62,8 @@ REQUIRED_CLIMATE_COLUMNS = [
 def find_dataset_path(
     preferred_path: str = "data/raw/GlobalWeatherRepository.csv"
 ) -> Tuple[str, bool]:
-    """
-    Locates the dataset, checking for real Kaggle CSV first,
-    then falling back to synthetic data.
-    Returns: (resolved_path, is_synthetic)
-    """
+    """Locate the real dataset or fall back to synthetic data."""
+
     base_dir = Path(__file__).resolve().parent.parent
     kaggle_csv = base_dir / preferred_path
     synthetic_csv = base_dir / "data/raw/sample_SYNTHETIC.csv"
@@ -86,9 +82,8 @@ def find_dataset_path(
 def load_dataset(
     file_path: Optional[str] = None
 ) -> Tuple[pd.DataFrame, bool]:
-    """
-    Loads raw CSV dataset into a pandas DataFrame with validation.
-    """
+    """Load CSV data and perform data quality validation."""
+
     if file_path is None:
         path, is_synthetic = find_dataset_path()
     else:
@@ -127,14 +122,64 @@ def load_dataset(
     ]
 
     if missing_columns:
-        print(
-            f"[WARNING] Required climate columns missing: "
-            f"{missing_columns}"
-        )
+        print(f"[WARNING] Required climate columns missing: {missing_columns}")
     else:
-        print(
-            "[AtmoSync Data Loader] Required climate columns verified."
-        )
+        print("[AtmoSync Data Loader] Required climate columns verified.")
+
+    # Geographic coordinate validation
+    coordinate_ranges = {
+        "latitude": (-90, 90),
+        "longitude": (-180, 180)
+    }
+
+    for column, (minimum, maximum) in coordinate_ranges.items():
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+            invalid_count = (
+                (df[column] < minimum) | (df[column] > maximum)
+            ).sum()
+
+            if invalid_count > 0:
+                print(
+                    f"[WARNING] {column}: "
+                    f"{invalid_count} invalid coordinate values found."
+                )
+            else:
+                print(
+                    f"[AtmoSync Data Loader] "
+                    f"{column} validated successfully."
+                )
+
+    # Climate value validation
+    climate_ranges = {
+        "temperature_celsius": (-90, 60),
+        "humidity": (0, 100),
+        "precip_mm": (0, None),
+        "uv_index": (0, 20)
+    }
+
+    for column, (minimum, maximum) in climate_ranges.items():
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
+
+            if maximum is not None:
+                invalid_count = (
+                    (df[column] < minimum) |
+                    (df[column] > maximum)
+                ).sum()
+            else:
+                invalid_count = (df[column] < minimum).sum()
+
+            if invalid_count > 0:
+                print(
+                    f"[WARNING] {column}: "
+                    f"{invalid_count} invalid values found."
+                )
+            else:
+                print(
+                    f"[AtmoSync Data Loader] "
+                    f"{column} validated successfully."
+                )
 
     # Duplicate row detection
     duplicate_count = int(df.duplicated().sum())
@@ -157,11 +202,8 @@ def load_dataset(
 
 
 def inspect_dataset_structure(df: pd.DataFrame) -> Dict:
-    """
-    Performs structural inspection of the dataset.
-    Extracts shape, column count, dtypes, date range,
-    location count, and country list.
-    """
+    """Inspect dataset shape, dates, locations, and data quality."""
+
     if not isinstance(df, pd.DataFrame):
         raise TypeError("Input must be a pandas DataFrame.")
 
@@ -219,10 +261,8 @@ def inspect_dataset_structure(df: pd.DataFrame) -> Dict:
 
 
 def generate_data_dictionary(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Constructs a professional Data Dictionary Table
-    for documentation and deliverables.
-    """
+    """Generate a data dictionary for all dataset columns."""
+
     if not isinstance(df, pd.DataFrame):
         raise TypeError("Input must be a pandas DataFrame.")
 
@@ -248,9 +288,6 @@ def generate_data_dictionary(df: pd.DataFrame) -> pd.DataFrame:
             (dtype, "Observed atmospheric/geographical feature", "Standard")
         )
 
-        desc = meta[1]
-        units = meta[2]
-
         records.append({
             "Column Name": col,
             "Pandas Dtype": dtype,
@@ -258,8 +295,8 @@ def generate_data_dictionary(df: pd.DataFrame) -> pd.DataFrame:
             "Null Count": null_count,
             "Null %": null_pct,
             "Sample Value": sample_val,
-            "Physical Units": units,
-            "Description": desc
+            "Physical Units": meta[2],
+            "Description": meta[1]
         })
 
     return pd.DataFrame(records)
@@ -271,8 +308,8 @@ if __name__ == "__main__":
     info = inspect_dataset_structure(df)
 
     print("\n--- DATASET INSPECTION SUMMARY ---")
-    for k, v in info.items():
-        print(f"  {k}: {v}")
+    for key, value in info.items():
+        print(f"  {key}: {value}")
 
     print("\n--- DATA DICTIONARY PREVIEW (FIRST 5 COLS) ---")
     dict_df = generate_data_dictionary(df)
