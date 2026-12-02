@@ -19,6 +19,7 @@ from arbitrage import (
     haversine_distance as haversine,
 )
 from views.telemetry_view import render_container_telemetry_tab
+from views.arbitrage_view import render_spoilage_arbitrage_tab
 
 st.set_page_config(page_title="AtmoSync", page_icon="🌾", layout="wide")
 
@@ -107,7 +108,7 @@ st.caption(f"Crop Suitability Index (CSI, 0-100) for **{crop}** in **{country}**
            "Arbitrage Score = a location's CSI minus the regional average CSI. "
            "Limitation: no yield/price data, so this is a growing-condition gap, not a profit figure.")
 
-tabs = st.tabs(["📊 Overview", "🗺️ Map", "🔁 Arbitrage Finder", "📈 Trends", "🌦️ Seasons", "🧪 Statistics", "🧹 Data Quality", "🚢 Container Telemetry"])
+tabs = st.tabs(["📊 Overview", "🗺️ Map", "🔁 Arbitrage Finder", "📈 Trends", "🌦️ Seasons", "🧪 Statistics", "🧹 Data Quality", "🚢 Container Telemetry", "🔴 Spoilage Arbitrage"])
 
 # ---------------- Overview ----------------
 with tabs[0]:
@@ -230,3 +231,7 @@ with tabs[6]:
 # ---------------- Container Telemetry (Week 2) ----------------
 with tabs[7]:
     render_container_telemetry_tab(st, px, pd)
+
+# ---------------- Spoilage Arbitrage (Week 3) ----------------
+with tabs[8]:
+    render_spoilage_arbitrage_tab(st, px, pd)
