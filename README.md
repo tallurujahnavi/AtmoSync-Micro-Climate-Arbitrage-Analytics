@@ -218,6 +218,10 @@ Data visualization helps understand the relationship between temperature and hum
 6. Container climate & spoilage arbitrage EDA notebook (`notebooks/03_container_climate_arbitrage.ipynb`) analyzing commodity-wise $Q_{10}$ sensitivity, thermal drift, and breakeven diversion radii.
 7. End-to-end integration test suite (`tests/test_integration_pipeline.py`) verifying simulator → Kafka/DLQ → telemetry cleaning → $Q_{10}$ spoilage → reroute arbitrage → dashboard data bundles.
 
+### Week 4 (Automation, Optimization, Alerts & Final Deliverables)
+**Implementation Tasks:**
+1. Snowflake clustering keys, incremental dbt mart (`dbt/models/marts/fct_spoilage_arbitrage_materialized.sql`), and materialized views (`sql/snowflake_optimization.sql`, `tests/test_snowflake_optimization.py`).
+
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
   - Container temperature & humidity telemetry analyzer (`src/climate_telemetry.py`)
