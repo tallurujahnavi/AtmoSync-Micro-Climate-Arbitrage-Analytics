@@ -216,6 +216,7 @@ Data visualization helps understand the relationship between temperature and hum
 4. Kafka streaming throughput & multi-group consumer lag benchmark (`src/telemetry_stream.py`, `src/kafka_stream.py`, `tests/test_kafka_stream.py`) with partition skew and SLA lag checks.
 5. Core Spoilage Arbitrage Streamlit dashboard tab (`src/views/arbitrage_view.py`, `app.py`, `tests/test_arbitrage_view.py`) showing at-risk containers, net arbitrage gain metrics, recommended secondary markets, and shelf-life countdown bars.
 6. Container climate & spoilage arbitrage EDA notebook (`notebooks/03_container_climate_arbitrage.ipynb`) analyzing commodity-wise $Q_{10}$ sensitivity, thermal drift, and breakeven diversion radii.
+7. End-to-end integration test suite (`tests/test_integration_pipeline.py`) verifying simulator → Kafka/DLQ → telemetry cleaning → $Q_{10}$ spoilage → reroute arbitrage → dashboard data bundles.
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
