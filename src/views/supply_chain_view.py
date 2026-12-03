@@ -104,9 +104,26 @@ def render_supply_chain_view():
         } for g in geo_results]
 
         gdf = pd.DataFrame(geo_rows)
-        st.dataframe(gdf, use_container_width=True, hide_index=True)
+        fc1, fc2 = st.columns(2)
+        corridor_opts = ["All Corridors"] + sorted(gdf["Corridor"].unique().tolist())
+        sel_corridor = fc1.selectbox("Filter by Assigned Corridor", corridor_opts, key="sc_corridor_filter")
+        sel_comp = fc2.selectbox(
+            "Filter by Route Status",
+            ["All Containers", "Off-Route Only", "Compliant Only"],
+            key="sc_compliance_filter",
+        )
 
-        breaches = gdf[gdf["Compliant"] == "❌ Off-Route"]
+        filtered_gdf = gdf.copy()
+        if sel_corridor != "All Corridors":
+            filtered_gdf = filtered_gdf[filtered_gdf["Corridor"] == sel_corridor]
+        if sel_comp == "Off-Route Only":
+            filtered_gdf = filtered_gdf[filtered_gdf["Compliant"] == "❌ Off-Route"]
+        elif sel_comp == "Compliant Only":
+            filtered_gdf = filtered_gdf[filtered_gdf["Compliant"] == "✅ Yes"]
+
+        st.dataframe(filtered_gdf, use_container_width=True, hide_index=True)
+
+        breaches = filtered_gdf[filtered_gdf["Compliant"] == "❌ Off-Route"]
         if not breaches.empty:
             st.error(f"⚠️ {len(breaches)} container(s) off their assigned highway corridor!")
         else:

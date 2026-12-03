@@ -82,6 +82,18 @@ class TestRoleViewSeparation(unittest.TestCase):
         for role in ["Commodities Trader", "Agronomist", "Supply Chain Analyst"]:
             self.assertIn(f'"{role}"', src)
 
+    def test_role_views_include_filters_and_caching(self):
+        with open(VIEW_FILES["Commodities Trader"], "r", encoding="utf-8") as f:
+            trader_src = f.read()
+        with open(VIEW_FILES["Supply Chain Analyst"], "r", encoding="utf-8") as f:
+            sc_src = f.read()
+        with open(VIEW_FILES["Agronomist"], "r", encoding="utf-8") as f:
+            agro_src = f.read()
+
+        self.assertIn("trader_comm_filter", trader_src)
+        self.assertIn("sc_corridor_filter", sc_src)
+        self.assertIn("cache_resource", agro_src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

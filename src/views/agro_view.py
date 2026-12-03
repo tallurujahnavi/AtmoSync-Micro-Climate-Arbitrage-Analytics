@@ -49,6 +49,12 @@ def _load_data(file_path: str) -> pd.DataFrame:
     return df
 
 
+@st.cache_resource(show_spinner="Training Random Forest climate models…")
+def _get_trained_ml_models():
+    """Caches trained Random Forest models across repeated forecast runs."""
+    return train_models()
+
+
 def render_agro_suitability_view():
     """Agronomist: Crop Suitability Index, regional maps, yield profit & ML forecast."""
     st.markdown(_AGRO_CSS, unsafe_allow_html=True)
@@ -313,8 +319,7 @@ def render_agro_suitability_view():
         ml_precool = ml5.checkbox("Pre-cooling Applied?", value=True)
 
         if st.button("🔮 Run ML Forecast", type="primary"):
-            with st.spinner("Training Random Forest model on historical climate data…"):
-                models, reports = train_models()
+            models, reports = _get_trained_ml_models()
             features = ClimateFeatures(
                 ambient_temp=ml_temp, humidity_pct=float(ml_hum),
                 transit_hours=float(ml_transit), precooling_done=ml_precool,
