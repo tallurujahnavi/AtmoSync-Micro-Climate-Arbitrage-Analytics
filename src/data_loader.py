@@ -1,9 +1,8 @@
-
 """
 AtmoSync: Micro-Climate Arbitrage Analytics
 Module: data_loader.py
-Description: Beginner-friendly, robust data loading and structural inspection
-             for Phase 1 data understanding.
+Description: Robust data loading and structural inspection
+             with climate data validation.
 """
 
 import os
@@ -11,7 +10,6 @@ from pathlib import Path
 from typing import Dict, Tuple, Optional
 
 import pandas as pd
-import numpy as np
 
 
 DATA_DICTIONARY_DEFINITIONS = {
@@ -22,29 +20,29 @@ DATA_DICTIONARY_DEFINITIONS = {
     "longitude": ("float64", "Geographical longitude coordinate", "Degrees (-180 to +180)"),
     "timezone": ("object", "Local IANA timezone", "Timezone string"),
     "last_updated_epoch": ("int64", "Unix timestamp of weather measurement", "Epoch seconds"),
-    "last_updated": ("object", "Local observation timestamp (YYYY-MM-DD HH:MM)", "Datetime string"),
-    "temperature_celsius": ("float64", "Ambient air temperature in Celsius", "°C"),
-    "temperature_fahrenheit": ("float64", "Ambient air temperature in Fahrenheit", "°F"),
-    "condition_text": ("object", "Text description of weather condition", "Text"),
-    "wind_mph": ("float64", "Sustained wind speed in miles per hour", "mph"),
-    "wind_kph": ("float64", "Sustained wind speed in kilometers per hour", "km/h"),
-    "wind_degree": ("int64", "Wind direction clockwise from North", "Degrees (0-360)"),
-    "wind_direction": ("object", "Wind direction compass point (e.g., N, ENE)", "Compass string"),
-    "pressure_mb": ("float64", "Barometric atmospheric pressure", "Millibars (hPa)"),
-    "pressure_in": ("float64", "Barometric atmospheric pressure", "Inches of Hg"),
-    "precip_mm": ("float64", "Precipitation/rainfall accumulation", "Millimeters (mm)"),
-    "precip_in": ("float64", "Precipitation/rainfall accumulation", "Inches"),
-    "humidity": ("int64", "Relative atmospheric humidity percentage", "%"),
+    "last_updated": ("object", "Local observation timestamp", "Datetime string"),
+    "temperature_celsius": ("float64", "Ambient air temperature", "°C"),
+    "temperature_fahrenheit": ("float64", "Ambient air temperature", "°F"),
+    "condition_text": ("object", "Weather condition description", "Text"),
+    "wind_mph": ("float64", "Wind speed", "mph"),
+    "wind_kph": ("float64", "Wind speed", "km/h"),
+    "wind_degree": ("int64", "Wind direction", "Degrees (0-360)"),
+    "wind_direction": ("object", "Wind direction compass point", "Compass string"),
+    "pressure_mb": ("float64", "Atmospheric pressure", "Millibars (hPa)"),
+    "pressure_in": ("float64", "Atmospheric pressure", "Inches of Hg"),
+    "precip_mm": ("float64", "Precipitation accumulation", "Millimeters (mm)"),
+    "precip_in": ("float64", "Precipitation accumulation", "Inches"),
+    "humidity": ("int64", "Relative atmospheric humidity", "%"),
     "cloud": ("int64", "Cloud cover percentage", "%"),
-    "feels_like_celsius": ("float64", "Apparent perceived temperature in Celsius", "°C"),
-    "feelslike_celsius": ("float64", "Apparent perceived temperature in Celsius", "°C"),
-    "visibility_km": ("float64", "Horizontal visibility distance", "Kilometers (km)"),
+    "feels_like_celsius": ("float64", "Apparent temperature", "°C"),
+    "feelslike_celsius": ("float64", "Apparent temperature", "°C"),
+    "visibility_km": ("float64", "Horizontal visibility", "Kilometers (km)"),
     "uv_index": ("float64", "Solar ultraviolet radiation index", "Index (0-12+)"),
-    "gust_kph": ("float64", "Peak instantaneous wind gust speed", "km/h"),
-    "air_quality_PM2.5": ("float64", "Fine particulate matter <= 2.5 micrometers", "µg/m³"),
-    "air_quality_PM10": ("float64", "Coarse particulate matter <= 10 micrometers", "µg/m³"),
+    "gust_kph": ("float64", "Peak wind gust speed", "km/h"),
+    "air_quality_PM2.5": ("float64", "Fine particulate matter", "µg/m³"),
+    "air_quality_PM10": ("float64", "Coarse particulate matter", "µg/m³"),
     "air_quality_Carbon_Monoxide": ("float64", "Carbon monoxide concentration", "µg/m³"),
-    "air_quality_Ozone": ("float64", "Tropospheric ozone concentration", "µg/m³"),
+    "air_quality_Ozone": ("float64", "Ozone concentration", "µg/m³"),
 }
 
 
@@ -55,10 +53,18 @@ REQUIRED_CLIMATE_COLUMNS = [
     "temperature_celsius",
     "humidity",
     "precip_mm",
-    "uv_index"
+    "uv_index",
 ]
 
 
+CLIMATE_VALIDATION_RANGES = {
+    "latitude": (-90, 90),
+    "longitude": (-180, 180),
+    "temperature_celsius": (-90, 60),
+    "humidity": (0, 100),
+    "precip_mm": (0, None),
+    "uv_index": (0, 20),
+}
 def find_dataset_path(
     preferred_path: str = "data/raw/GlobalWeatherRepository.csv"
 ) -> Tuple[str, bool]:
@@ -70,247 +76,364 @@ def find_dataset_path(
 
     if kaggle_csv.exists():
         return str(kaggle_csv), False
-    elif synthetic_csv.exists():
+
+    if synthetic_csv.exists():
         return str(synthetic_csv), True
-    else:
-        raise FileNotFoundError(
-            f"No dataset found at {kaggle_csv} or {synthetic_csv}. "
-            "Please place 'GlobalWeatherRepository.csv' into 'data/raw/'."
-        )
+
+    raise FileNotFoundError(
+        f"No dataset found at {kaggle_csv} or {synthetic_csv}. "
+        "Please place 'GlobalWeatherRepository.csv' into 'data/raw/'."
+    )
 
 
-def load_dataset(
-    file_path: Optional[str] = None
-) -> Tuple[pd.DataFrame, bool]:
-    """Load CSV data and perform data quality validation."""
+def _count_invalid_values(
+    series: pd.Series,
+    minimum: float,
+    maximum: Optional[float],
+) -> int:
+    """Count non-numeric and out-of-range values."""
 
-    if file_path is None:
-        path, is_synthetic = find_dataset_path()
-    else:
-        path = str(file_path)
-        is_synthetic = "SYNTHETIC" in os.path.basename(path).upper()
+    numeric = pd.to_numeric(series, errors="coerce")
 
-    if not os.path.exists(path):
-        raise FileNotFoundError(f"Dataset file not found: {path}")
+    invalid = (
+        (series.notna() & numeric.isna())
+        | (numeric < minimum)
+    )
 
-    if not path.lower().endswith(".csv"):
-        raise ValueError("Only CSV dataset files are supported.")
+    if maximum is not None:
+        invalid |= numeric > maximum
 
-    if os.path.getsize(path) == 0:
-        raise ValueError("Dataset file is empty.")
+    return int(invalid.sum())
 
-    print(f"[AtmoSync Data Loader] Loading data from: {path}")
 
-    if is_synthetic:
-        print(
-            "[WARNING] Active dataset is SYNTHETIC test data. "
-            "Place the real Kaggle CSV in 'data/raw/' for final grading."
-        )
+def generate_validation_summary(df: pd.DataFrame) -> Dict:
+    """Generate a summary report of dataset validation."""
 
-    df = pd.read_csv(path)
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("Input must be a pandas DataFrame.")
 
     if df.empty:
-        raise ValueError("CSV file contains no data rows.")
+        raise ValueError("Dataset is empty.")
 
-    if len(df.columns) == 0:
-        raise ValueError("CSV file contains no columns.")
+    missing_required = [
+        col for col in REQUIRED_CLIMATE_COLUMNS
+        if col not in df.columns
+    ]
 
-    # Required column validation
+    invalid_values = {
+        col: _count_invalid_values(df[col], minimum, maximum)
+        for col, (minimum, maximum) in CLIMATE_VALIDATION_RANGES.items()
+        if col in df.columns
+    }
+
+    missing_total = int(df.isna().sum().sum())
+    duplicate_total = int(df.duplicated().sum())
+
+    has_invalid = any(
+        count > 0 for count in invalid_values.values()
+    )
+
+    status = (
+        "REVIEW REQUIRED"
+        if missing_required or missing_total
+        or duplicate_total or has_invalid
+        else "PASSED"
+    )
+
+    return {
+        "total_rows": int(len(df)),
+        "total_columns": int(len(df.columns)),
+        "missing_required_columns": missing_required,
+        "total_missing_values": missing_total,
+        "duplicate_rows": duplicate_total,
+        "invalid_values": invalid_values,
+        "overall_status": status,
+    }
+def load_dataset(
+    file_path: Optional[str] = None,
+) -> Tuple[pd.DataFrame, bool]:
+    """
+    Load the climate dataset and perform data quality checks.
+
+    Returns:
+        DataFrame and a Boolean indicating whether data is synthetic.
+    """
+
+    if file_path is None:
+        file_path, is_synthetic = find_dataset_path()
+    else:
+        is_synthetic = "synthetic" in Path(file_path).name.lower()
+
+    path = Path(file_path)
+
+    if not path.exists():
+        raise FileNotFoundError(f"Dataset not found: {path}")
+
+    if path.suffix.lower() != ".csv":
+        raise ValueError("Only CSV files are supported.")
+
+    if path.stat().st_size == 0:
+        raise ValueError("Dataset file is empty.")
+
+    try:
+        df = pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        raise ValueError("CSV file contains no data.")
+    except pd.errors.ParserError as error:
+        raise ValueError(f"Unable to parse CSV file: {error}")
+
+    if df.empty:
+        raise ValueError("Dataset contains no rows.")
+
+    if df.columns.duplicated().any():
+        duplicate_columns = df.columns[df.columns.duplicated()].tolist()
+        raise ValueError(
+            f"Duplicate column names found: {duplicate_columns}"
+        )
+
     missing_columns = [
         col for col in REQUIRED_CLIMATE_COLUMNS
         if col not in df.columns
     ]
 
     if missing_columns:
-        print(f"[WARNING] Required climate columns missing: {missing_columns}")
-    else:
-        print("[AtmoSync Data Loader] Required climate columns verified.")
+        raise ValueError(
+            f"Required climate columns are missing: {missing_columns}"
+        )
 
-    # Geographic coordinate validation
-    coordinate_ranges = {
-        "latitude": (-90, 90),
-        "longitude": (-180, 180)
-    }
+    print(f"\nDataset loaded successfully: {path.name}")
+    print(f"Rows: {len(df)}")
+    print(f"Columns: {len(df.columns)}")
 
-    for column, (minimum, maximum) in coordinate_ranges.items():
-        if column in df.columns:
-            df[column] = pd.to_numeric(df[column], errors="coerce")
-            invalid_count = (
-                (df[column] < minimum) | (df[column] > maximum)
-            ).sum()
+    # Validate numeric climate columns
+    for column, (minimum, maximum) in CLIMATE_VALIDATION_RANGES.items():
 
-            if invalid_count > 0:
-                print(
-                    f"[WARNING] {column}: "
-                    f"{invalid_count} invalid coordinate values found."
-                )
-            else:
-                print(
-                    f"[AtmoSync Data Loader] "
-                    f"{column} validated successfully."
-                )
+        if column not in df.columns:
+            continue
 
-    # Climate value validation
-    climate_ranges = {
-        "temperature_celsius": (-90, 60),
-        "humidity": (0, 100),
-        "precip_mm": (0, None),
-        "uv_index": (0, 20)
-    }
+        invalid_count = _count_invalid_values(
+            df[column],
+            minimum,
+            maximum
+        )
 
-    for column, (minimum, maximum) in climate_ranges.items():
-        if column in df.columns:
-            df[column] = pd.to_numeric(df[column], errors="coerce")
+        if invalid_count > 0:
+            print(
+                f"WARNING: {column} contains "
+                f"{invalid_count} invalid values."
+            )
 
-            if maximum is not None:
-                invalid_count = (
-                    (df[column] < minimum) |
-                    (df[column] > maximum)
-                ).sum()
-            else:
-                invalid_count = (df[column] < minimum).sum()
+        # Convert values into numeric format
+        df[column] = pd.to_numeric(
+            df[column],
+            errors="coerce"
+        )
 
-            if invalid_count > 0:
-                print(
-                    f"[WARNING] {column}: "
-                    f"{invalid_count} invalid values found."
-                )
-            else:
-                print(
-                    f"[AtmoSync Data Loader] "
-                    f"{column} validated successfully."
-                )
+    # Check missing values
+    missing_values = int(df.isna().sum().sum())
 
-    # Duplicate row detection
+    if missing_values > 0:
+        print(
+            f"WARNING: Dataset contains "
+            f"{missing_values} missing values."
+        )
+
+    # Check duplicate records
     duplicate_count = int(df.duplicated().sum())
 
     if duplicate_count > 0:
-        print(f"[WARNING] Dataset contains {duplicate_count} duplicate rows.")
-    else:
-        print("[AtmoSync Data Loader] No duplicate rows found.")
+        print(
+            f"WARNING: Dataset contains "
+            f"{duplicate_count} duplicate rows."
+        )
 
-    # Missing value detection
-    missing_values = df.isnull().sum()
-    missing_total = int(missing_values.sum())
-
-    if missing_total > 0:
-        print(f"[WARNING] Dataset contains {missing_total} missing values.")
-    else:
-        print("[AtmoSync Data Loader] No missing values found.")
+    print(
+        "Dataset type:",
+        "Synthetic Data" if is_synthetic else "Real Dataset"
+    )
 
     return df, is_synthetic
-
-
 def inspect_dataset_structure(df: pd.DataFrame) -> Dict:
-    """Inspect dataset shape, dates, locations, and data quality."""
+    """
+    Inspect the structure and quality of the climate dataset.
+
+    Returns:
+        Dictionary containing dataset information.
+    """
 
     if not isinstance(df, pd.DataFrame):
         raise TypeError("Input must be a pandas DataFrame.")
 
     if df.empty:
-        raise ValueError("Dataset is empty. Cannot inspect structure.")
+        raise ValueError("Cannot inspect an empty dataset.")
 
-    inspection = {}
-    inspection["rows"], inspection["columns"] = df.shape
-
-    date_cols = [
-        c for c in ["last_updated", "date", "last_updated_epoch"]
-        if c in df.columns
+    # Identify date-related columns
+    date_columns = [
+        column for column in df.columns
+        if "date" in column.lower()
+        or "time" in column.lower()
     ]
 
-    if "last_updated" in df.columns:
-        parsed_dates = pd.to_datetime(
-            df["last_updated"], errors="coerce"
-        )
-    elif "date" in df.columns:
-        parsed_dates = pd.to_datetime(
-            df["date"], errors="coerce"
-        )
-    elif "last_updated_epoch" in df.columns:
-        parsed_dates = pd.to_datetime(
-            df["last_updated_epoch"], unit="s", errors="coerce"
-        )
-    else:
-        parsed_dates = pd.Series(dtype="datetime64[ns]")
+    # Extract date range
+    date_range = None
 
-    valid_dates = parsed_dates.dropna()
+    for column in date_columns:
+        parsed_dates = pd.to_datetime(
+            df[column],
+            errors="coerce"
+        ).dropna()
 
-    inspection["date_range"] = (
-        (str(valid_dates.min()), str(valid_dates.max()))
-        if not valid_dates.empty
-        else ("Unavailable", "Unavailable")
-    )
+        if not parsed_dates.empty:
+            date_range = {
+                "start": str(parsed_dates.min()),
+                "end": str(parsed_dates.max()),
+            }
+            break
 
-    inspection["locations"] = (
+    # Count unique locations
+    locations = (
         int(df["location_name"].nunique())
         if "location_name" in df.columns
         else 0
     )
 
-    inspection["countries"] = (
-        sorted(df["country"].dropna().unique().tolist())
+    # Count unique countries
+    countries = (
+        int(df["country"].nunique())
         if "country" in df.columns
-        else []
+        else 0
     )
 
-    inspection["missing_values"] = int(df.isna().sum().sum())
-    inspection["duplicate_rows"] = int(df.duplicated().sum())
-    inspection["date_columns_found"] = date_cols
+    # Missing values by column
+    missing_values = df.isna().sum()
+    missing_summary = {
+        column: int(count)
+        for column, count in missing_values.items()
+        if count > 0
+    }
 
-    return inspection
+    # Duplicate records
+    duplicate_rows = int(df.duplicated().sum())
 
-
+    return {
+        "total_rows": int(df.shape[0]),
+        "total_columns": int(df.shape[1]),
+        "column_names": df.columns.tolist(),
+        "date_columns": date_columns,
+        "date_range": date_range,
+        "unique_locations": locations,
+        "unique_countries": countries,
+        "missing_values": missing_summary,
+        "total_missing_values": int(missing_values.sum()),
+        "duplicate_rows": duplicate_rows,
+        "memory_usage_kb": round(
+            df.memory_usage(deep=True).sum() / 1024, 2
+        ),
+    }
 def generate_data_dictionary(df: pd.DataFrame) -> pd.DataFrame:
-    """Generate a data dictionary for all dataset columns."""
+    """
+    Generate a detailed data dictionary for the climate dataset.
+
+    Includes column names, data types, missing values,
+    sample values, units, and descriptions.
+    """
 
     if not isinstance(df, pd.DataFrame):
         raise TypeError("Input must be a pandas DataFrame.")
 
     if df.empty:
-        raise ValueError("Input dataset is empty.")
+        raise ValueError("Cannot generate a data dictionary for an empty dataset.")
 
-    records = []
+    dictionary_records = []
 
-    for col in df.columns:
-        dtype = str(df[col].dtype)
-        null_count = int(df[col].isna().sum())
-        non_null_count = int(df[col].notna().sum())
-        null_pct = round((null_count / len(df)) * 100, 2)
+    for column in df.columns:
 
-        sample_val = (
-            str(df[col].dropna().iloc[0])
-            if non_null_count > 0
-            else "None"
+        # Get metadata from predefined definitions
+        metadata = DATA_DICTIONARY_DEFINITIONS.get(
+            column,
+            (
+                str(df[column].dtype),
+                "Description not available",
+                "Not specified"
+            )
         )
 
-        meta = DATA_DICTIONARY_DEFINITIONS.get(
-            col,
-            (dtype, "Observed atmospheric/geographical feature", "Standard")
+        expected_dtype, description, unit = metadata
+
+        # Calculate missing values
+        null_count = int(df[column].isna().sum())
+
+        null_percentage = round(
+            (null_count / len(df)) * 100, 2
         )
 
-        records.append({
-            "Column Name": col,
-            "Pandas Dtype": dtype,
-            "Non-Null Count": non_null_count,
-            "Null Count": null_count,
-            "Null %": null_pct,
-            "Sample Value": sample_val,
-            "Physical Units": meta[2],
-            "Description": meta[1]
+        # Get a sample value
+        sample_values = df[column].dropna()
+
+        sample_value = (
+            str(sample_values.iloc[0])
+            if not sample_values.empty
+            else "No available value"
+        )
+
+        dictionary_records.append({
+            "column_name": column,
+            "actual_dtype": str(df[column].dtype),
+            "expected_dtype": expected_dtype,
+            "non_null_count": int(df[column].count()),
+            "null_count": null_count,
+            "null_percentage": null_percentage,
+            "sample_value": sample_value,
+            "unit": unit,
+            "description": description,
         })
 
-    return pd.DataFrame(records)
-
-
+    return pd.DataFrame(dictionary_records)
 if __name__ == "__main__":
-    df, is_syn = load_dataset()
 
-    info = inspect_dataset_structure(df)
+    print("\n" + "=" * 60)
+    print("ATMOSYNC - MICRO-CLIMATE DATA ANALYSIS")
+    print("=" * 60)
 
-    print("\n--- DATASET INSPECTION SUMMARY ---")
-    for key, value in info.items():
-        print(f"  {key}: {value}")
+    try:
+        # Step 1: Load dataset
+        df, is_synthetic = load_dataset()
 
-    print("\n--- DATA DICTIONARY PREVIEW (FIRST 5 COLS) ---")
-    dict_df = generate_data_dictionary(df)
-    print(dict_df.head(5).to_string(index=False))
+        # Step 2: Inspect dataset structure
+        print("\n--- DATASET STRUCTURE ---")
+
+        structure = inspect_dataset_structure(df)
+
+        for key, value in structure.items():
+            print(f"{key}: {value}")
+
+        # Step 3: Generate data dictionary
+        print("\n--- DATA DICTIONARY ---")
+
+        data_dictionary = generate_data_dictionary(df)
+
+        print(data_dictionary.to_string(index=False))
+
+        # Step 4: Generate validation summary
+        print("\n--- CLIMATE DATA VALIDATION SUMMARY ---")
+
+        validation = generate_validation_summary(df)
+
+        for key, value in validation.items():
+            print(f"{key}: {value}")
+
+        # Step 5: Display dataset type
+        print("\n--- DATA SOURCE ---")
+
+        if is_synthetic:
+            print("Synthetic sample dataset")
+        else:
+            print("Kaggle Global Weather Repository dataset")
+
+        print("\nData inspection completed successfully.")
+
+    except (FileNotFoundError, ValueError, TypeError) as error:
+        print(f"\nDATA ERROR: {error}")
+
+    except Exception as error:
+        print(f"\nUNEXPECTED ERROR: {error}")
