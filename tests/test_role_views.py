@@ -93,6 +93,14 @@ class TestRoleViewSeparation(unittest.TestCase):
         self.assertIn("trader_comm_filter", trader_src)
         self.assertIn("sc_corridor_filter", sc_src)
         self.assertIn("cache_resource", agro_src)
+        self.assertIn("agro_season_filter", agro_src)
+
+    def test_requirements_txt_includes_core_dependencies(self):
+        req_path = os.path.join(os.path.dirname(__file__), "..", "requirements.txt")
+        with open(req_path, "r", encoding="utf-8") as f:
+            req_text = f.read().lower()
+        for pkg in ["streamlit", "pandas", "numpy", "plotly", "scikit-learn", "scipy"]:
+            self.assertIn(pkg, req_text, f"{pkg} must be listed in requirements.txt")
 
 
 if __name__ == "__main__":

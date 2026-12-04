@@ -257,32 +257,55 @@ def render_agro_suitability_view():
         st.markdown("### 🌦️ Historical Trends & Seasonal Suitability")
         st.info("Compare CSI over time and across Kharif / Rabi / Zaid seasons for different cities.", icon="📅")
 
-        picks = st.multiselect(
+        sf1, sf2, sf3 = st.columns([2, 1, 1])
+        picks = sf1.multiselect(
             "Compare Cities",
             sorted(loc.location_name),
             default=list(loc.sort_values("csi", ascending=False).location_name[:3]),
         )
-        roll_days = st.slider("Rolling Average (days)", 1, 30, 7)
+        season_opts = ["All Seasons"] + [s for s in ["Kharif", "Rabi", "Zaid"] if s in d["season"].dropna().unique()]
+        sel_season = sf2.selectbox("Filter Season", season_opts, key="agro_season_filter")
+        roll_days = sf3.slider("Rolling Avg (days)", 1, 30, 7)
 
-        ts = d[d.location_name.isin(picks)].groupby(["date", "location_name"],
-                                                      as_index=False).csi.mean()
-        ts["roll"] = ts.groupby("location_name").csi.transform(
-            lambda s: s.rolling(roll_days, min_periods=1).mean()
-        )
-        st.plotly_chart(
-            px.line(ts, x="date", y="roll", color="location_name",
-                    title=f"{crop} Suitability Over Time ({roll_days}-Day Moving Avg)",
-                    labels={"roll": "CSI (smoothed)", "location_name": "City"}),
-            use_container_width=True,
-        )
+        min_dt, max_dt = d["date"].min().date(), d["date"].max().date()
+        if min_dt < max_dt:
+            date_range = st.slider(
+                "Historical Date Range",
+                min_value=min_dt,
+                max_value=max_dt,
+                value=(min_dt, max_dt),
+                key="agro_date_range",
+            )
+            d_trend = d[(d["date"].dt.date >= date_range[0]) & (d["date"].dt.date <= date_range[1])]
+        else:
+            d_trend = d
 
-        s_df = d.groupby(["season", "region"], as_index=False).csi.mean()
-        st.plotly_chart(
-            px.bar(s_df, x="region", y="csi", color="season", barmode="group",
-                   title="Average Suitability by Season & Region",
-                   labels={"csi": "Avg CSI", "region": "State"}),
-            use_container_width=True,
-        )
+        if sel_season != "All Seasons":
+            d_trend = d_trend[d_trend["season"] == sel_season]
+
+        if picks and not d_trend.empty:
+            ts = d_trend[d_trend.location_name.isin(picks)].groupby(["date", "location_name"],
+                                                                    as_index=False).csi.mean()
+            ts["roll"] = ts.groupby("location_name").csi.transform(
+                lambda s: s.rolling(roll_days, min_periods=1).mean()
+            )
+            st.plotly_chart(
+                px.line(ts, x="date", y="roll", color="location_name",
+                        title=f"{crop} Suitability Over Time ({roll_days}-Day Moving Avg)",
+                        labels={"roll": "CSI (smoothed)", "location_name": "City"}),
+                use_container_width=True,
+            )
+        else:
+            st.info("Select at least one city with matching seasonal records to plot trends.")
+
+        s_df = d_trend.groupby(["season", "region"], as_index=False).csi.mean()
+        if not s_df.empty:
+            st.plotly_chart(
+                px.bar(s_df, x="region", y="csi", color="season", barmode="group",
+                       title="Average Suitability by Season & Region",
+                       labels={"csi": "Avg CSI", "region": "State"}),
+                use_container_width=True,
+            )
 
     # ── Tab 6: ML Climate Forecast ────────────────────────────────────────────
     with tabs[5]:
