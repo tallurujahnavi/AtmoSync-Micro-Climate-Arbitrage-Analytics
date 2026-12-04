@@ -317,7 +317,7 @@ These validation checks help improve data quality and reliability before climate
 
 The project includes automated tests for crop suitability scoring, spatial distance calculations, and micro-climate arbitrage analysis.
 
-"@ | Add-Content README.md
+
 
 ## Climate Data Range Validation
 
