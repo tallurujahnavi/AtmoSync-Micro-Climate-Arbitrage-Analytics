@@ -332,6 +332,32 @@ The validation checks include:
 - **Latitude:** Validates geographical coordinates between -90 and 90 degrees.
 - **Longitude:** Validates geographical coordinates between -180 and 180 degrees.
 
-Non-numeric values are converted to missing values during numeric validation. Invalid values are reported through warning messages.
 
-These checks help identify potentially incorrect climate observations before crop suitability calculations.
+## Data Preparation and Quality Assessment
+
+The AtmoSync data preparation process focuses on improving the reliability and consistency of climate observations before performing agricultural analysis.
+
+### Data Preparation Activities
+
+- **Dataset Identification:** Locates the available weather dataset from the raw data directory.
+- **CSV Loading:** Reads climate observations using the Pandas library.
+- **Schema Verification:** Checks whether all required climate attributes are available.
+- **Numeric Conversion:** Converts climate measurements into numeric formats for analysis.
+- **Range Checking:** Identifies climate values outside the expected validation limits.
+- **Missing Data Assessment:** Counts missing observations across dataset columns.
+- **Duplicate Record Assessment:** Identifies repeated rows in the dataset.
+- **Structural Inspection:** Examines dataset dimensions, geographical locations, and available date information.
+
+### Validation Report
+
+The validation summary provides an overview of:
+
+1. Total number of records.
+2. Total number of dataset columns.
+3. Missing required climate columns.
+4. Total missing values.
+5. Duplicate records.
+6. Invalid climate measurements.
+7. Overall data validation status.
+
+This process helps identify data quality issues and supports reliable downstream climate analysis.
