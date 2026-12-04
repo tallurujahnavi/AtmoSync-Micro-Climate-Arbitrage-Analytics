@@ -221,6 +221,7 @@ Data visualization helps understand the relationship between temperature and hum
 ### Week 4 (Automation, Optimization, Alerts & Final Deliverables)
 **Implementation Tasks:**
 1. Snowflake clustering keys, incremental dbt mart (`dbt/models/marts/fct_spoilage_arbitrage_materialized.sql`), and materialized views (`sql/snowflake_optimization.sql`, `tests/test_snowflake_optimization.py`).
+2. Automated Slack webhook and Email alert dispatcher (`src/alert_dispatcher.py`, `tests/test_alert_dispatcher.py`) with threshold triggers and cooldown deduplication.
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
