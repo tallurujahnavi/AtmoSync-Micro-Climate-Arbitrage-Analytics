@@ -222,6 +222,7 @@ Data visualization helps understand the relationship between temperature and hum
 **Implementation Tasks:**
 1. Snowflake clustering keys, incremental dbt mart (`dbt/models/marts/fct_spoilage_arbitrage_materialized.sql`), and materialized views (`sql/snowflake_optimization.sql`, `tests/test_snowflake_optimization.py`).
 2. Automated Slack webhook and Email alert dispatcher (`src/alert_dispatcher.py`, `tests/test_alert_dispatcher.py`) with threshold triggers and cooldown deduplication.
+3. Orchestrated pipeline runner & healthcheck CLI (`scripts/run_pipeline.py`, `tests/test_run_pipeline.py`) linking simulation, Kafka streaming, spoilage scoring, arbitrage optimization, and alert dispatch.
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
