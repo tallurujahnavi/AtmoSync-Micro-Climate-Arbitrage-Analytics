@@ -34,7 +34,7 @@ def render_cold_chain_view():
         st.markdown("## 💼 Commodities Trader — Arbitrage Desk")
         st.caption("Real-time spoilage risk tracking · Secondary market rerouting · Profit protection")
     with h2:
-        if st.button("🔄 Refresh Fleet Feed", use_container_width=True):
+        if st.button("🔄 Refresh Fleet Feed", width="stretch"):
             st.session_state.pop("fleet_data", None)
             st.session_state.pop("rerouted_containers", None)
             st.toast("Fleet telemetry & market prices refreshed!")
@@ -109,7 +109,7 @@ def render_cold_chain_view():
             "action_decision": "Decision",
         })
 
-        st.dataframe(display_df, use_container_width=True, hide_index=True)
+        st.dataframe(display_df, width="stretch", hide_index=True)
 
         if not at_risk.empty:
             st.divider()
@@ -135,7 +135,7 @@ def render_cold_chain_view():
                     st.success("✅ REROUTE APPROVED")
                 else:
                     if st.button(f"⚡ Approve Reroute → {row['secondary_destination']}",
-                                 type="primary", use_container_width=True):
+                                 type="primary", width="stretch"):
                         st.session_state["rerouted_containers"].add(target_id)
                         st.balloons()
                         st.rerun()
@@ -153,7 +153,7 @@ def render_cold_chain_view():
                 data=csv_data,
                 file_name="atmosync_arbitrage_decisions.csv",
                 mime="text/csv",
-                use_container_width=True,
+                width="stretch",
             )
         with ex2:
             full_csv = generate_fleet_csv(fleet_df)
@@ -162,7 +162,7 @@ def render_cold_chain_view():
                 data=full_csv,
                 file_name="atmosync_fleet_telemetry.csv",
                 mime="text/csv",
-                use_container_width=True,
+                width="stretch",
             )
 
     # ── Tab 2: Shelf-Life Decay Curve ─────────────────────────────────────────
@@ -201,7 +201,7 @@ def render_cold_chain_view():
         fig.add_hline(y=20, line_dash="dash", line_color="#b45309",
                       annotation_text="Market Rejection Limit (20%)")
         fig.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.02))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     # ── Tab 3: Profit & Transport Cost ────────────────────────────────────────
     with t3:
@@ -238,7 +238,7 @@ def render_cold_chain_view():
                       color_discrete_sequence=["#dc2626", "#f97316", "#eab308", "#84cc16"],
                       title=f"Reroute Cost Breakdown — {cid}")
         fig2.update_layout(showlegend=False)
-        st.plotly_chart(fig2, use_container_width=True)
+        st.plotly_chart(fig2, width="stretch")
 
     # ── Tab 4: Delay & Heatwave Risk Simulator ────────────────────────────────
     with t4:
@@ -273,7 +273,7 @@ def render_cold_chain_view():
         )
         fig3.add_vline(x=mc_res.var_95_usd, line_dash="dash", line_color="#1e40af",
                        annotation_text="95% Worst-Case")
-        st.plotly_chart(fig3, use_container_width=True)
+        st.plotly_chart(fig3, width="stretch")
 
         fleet_var = simulate_fleet_var(fleet_df, n_simulations=300)
         fv1, fv2, fv3 = st.columns(3)
@@ -291,11 +291,11 @@ def render_cold_chain_view():
             st.warning(f"Top alert: **{tgt['container_id']} ({tgt['commodity']})** — Potential saving: **${tgt['spoilage_arbitrage_gain_usd']:,.2f}**")
             a1, a2 = st.columns(2)
             with a1:
-                if st.button("🚀 Send Slack Alert", type="primary", use_container_width=True):
+                if st.button("🚀 Send Slack Alert", type="primary", width="stretch"):
                     res = dispatch_arbitrage_alert(tgt.to_dict(), tgt.to_dict(), channel="slack")
                     st.success(f"✅ Slack alert sent (ID: {res['alert_id']})")
             with a2:
-                if st.button("📧 Send Email Alert", use_container_width=True):
+                if st.button("📧 Send Email Alert", width="stretch"):
                     res = dispatch_arbitrage_alert(tgt.to_dict(), tgt.to_dict(), channel="email")
                     st.success(f"✅ Email delivered (ID: {res['alert_id']})")
 
@@ -312,5 +312,5 @@ def render_cold_chain_view():
                     "alert_id", "dispatched_at", "container_id",
                     "commodity", "arbitrage_gain_usd", "target_diversion", "status"
                 ]],
-                use_container_width=True, hide_index=True,
+                width="stretch", hide_index=True,
             )

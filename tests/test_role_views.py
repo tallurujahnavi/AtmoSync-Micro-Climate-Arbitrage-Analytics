@@ -102,6 +102,22 @@ class TestRoleViewSeparation(unittest.TestCase):
         for pkg in ["streamlit", "pandas", "numpy", "plotly", "scikit-learn", "scipy"]:
             self.assertIn(pkg, req_text, f"{pkg} must be listed in requirements.txt")
 
+    def test_no_deprecated_use_container_width_in_views(self):
+        app_path = os.path.join(os.path.dirname(__file__), "..", "app.py")
+        all_ui_files = [app_path, os.path.join(os.path.dirname(__file__), "..", "src", "views", "auth_view.py")]
+        all_ui_files.extend(VIEW_FILES.values())
+        for path in all_ui_files:
+            with open(path, "r", encoding="utf-8") as f:
+                self.assertNotIn("use_container_width", f.read(), f"Deprecated use_container_width found in {path}")
+
+    def test_app_py_has_role_quick_pulse(self):
+        app_path = os.path.join(os.path.dirname(__file__), "..", "app.py")
+        with open(app_path, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("Role Quick-Pulse", src)
+        self.assertIn("get_alert_history", src)
+        self.assertIn("GLOBAL_AUDIT_LEDGER", src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

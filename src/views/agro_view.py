@@ -143,13 +143,13 @@ def render_agro_suitability_view():
             "temp": "Temp (°C)", "hum": "Humidity (%)", "rain": "Rain (mm)", "uv": "UV Index",
         })
 
-        st.dataframe(tbl, use_container_width=True, hide_index=True)
+        st.dataframe(tbl, width="stretch", hide_index=True)
 
         st.plotly_chart(
             px.bar(tbl.head(15), x="City", y="CSI Score", color="CSI Score",
                    color_continuous_scale="RdYlGn", range_color=[0, 100],
                    title=f"Top 15 Cities — {crop} Suitability"),
-            use_container_width=True,
+            width="stretch",
         )
 
         st.download_button(
@@ -157,7 +157,7 @@ def render_agro_suitability_view():
             data=tbl.to_csv(index=False),
             file_name=f"atmosync_{crop.lower().replace(' ', '_')}_csi_rankings.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
 
     # ── Tab 2: Suitability Map ────────────────────────────────────────────────
@@ -174,7 +174,7 @@ def render_agro_suitability_view():
         )
         key = "map_style" if hasattr(px, "scatter_map") else "mapbox_style"
         fig.update_layout(**{key: "open-street-map"}, margin=dict(l=0, r=0, t=20, b=0))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     # ── Tab 3: Find Better Hubs ───────────────────────────────────────────────
     with tabs[2]:
@@ -205,7 +205,7 @@ def render_agro_suitability_view():
                     "csi": "CSI Score", "csi_gain": "CSI Gain vs Your Hub",
                     "temp": "Temp (°C)", "hum": "Humidity (%)", "rain": "Rain (mm)",
                 }),
-                use_container_width=True, hide_index=True,
+                width="stretch", hide_index=True,
             )
         else:
             st.info("No cities found within this radius. Try increasing the search range.")
@@ -242,14 +242,14 @@ def render_agro_suitability_view():
                     "gross_revenue_inr": "Revenue (₹)", "haulage_cost_inr": "Haulage (₹)",
                     "net_profit_inr": "Net Profit (₹)", "breakeven_km": "Breakeven (km)",
                 }),
-                use_container_width=True, hide_index=True,
+                width="stretch", hide_index=True,
             )
             st.plotly_chart(
                 px.bar(ranked.head(10), x="location_name", y="net_profit_inr",
                        color="net_profit_inr", color_continuous_scale="RdYlGn",
                        title=f"Top 10 Locations by Net Profit (₹) vs {hub}",
                        labels={"location_name": "City", "net_profit_inr": "Net Profit (₹)"}),
-                use_container_width=True,
+                width="stretch",
             )
 
     # ── Tab 5: Seasonal Trends ────────────────────────────────────────────────
@@ -293,7 +293,7 @@ def render_agro_suitability_view():
                 px.line(ts, x="date", y="roll", color="location_name",
                         title=f"{crop} Suitability Over Time ({roll_days}-Day Moving Avg)",
                         labels={"roll": "CSI (smoothed)", "location_name": "City"}),
-                use_container_width=True,
+                width="stretch",
             )
         else:
             st.info("Select at least one city with matching seasonal records to plot trends.")
@@ -304,7 +304,7 @@ def render_agro_suitability_view():
                 px.bar(s_df, x="region", y="csi", color="season", barmode="group",
                        title="Average Suitability by Season & Region",
                        labels={"csi": "Avg CSI", "region": "State"}),
-                use_container_width=True,
+                width="stretch",
             )
 
     # ── Tab 6: ML Climate Forecast ────────────────────────────────────────────
@@ -321,7 +321,7 @@ def render_agro_suitability_view():
         st.plotly_chart(
             px.imshow(corr.round(2), text_auto=True, color_continuous_scale="RdBu_r",
                       zmin=-1, zmax=1, title="Weather Features vs Crop Suitability (Pearson r)"),
-            use_container_width=True,
+            width="stretch",
         )
 
         groups = [g.csi.values for _, g in d.groupby("region") if len(g) > 1]
@@ -356,7 +356,7 @@ def render_agro_suitability_view():
                 "Risk Level": r.spoilage_risk,
                 "Recommendation": r.recommendation,
             } for r in results]
-            st.dataframe(rows, use_container_width=True, hide_index=True)
+            st.dataframe(rows, width="stretch", hide_index=True)
             chart_df = pd.DataFrame({
                 "Scenario": [r.scenario for r in results],
                 "CSI": [r.predicted_csi for r in results],
@@ -365,13 +365,13 @@ def render_agro_suitability_view():
                 px.bar(chart_df, x="Scenario", y="CSI", color="CSI",
                        color_continuous_scale="RdYlGn", range_y=[0, 100],
                        title=f"{ml_comm} — Predicted CSI Across Warming Scenarios"),
-                use_container_width=True,
+                width="stretch",
             )
             if reports:
                 st.markdown("#### Model Accuracy (Test Split)")
                 st.dataframe(
                     [{"Commodity": r.commodity, "MAE": r.mae, "R²": r.r2} for r in reports],
-                    use_container_width=True, hide_index=True,
+                    width="stretch", hide_index=True,
                 )
         else:
             st.info("Set parameters above and click **Run ML Forecast** to see predictions.")

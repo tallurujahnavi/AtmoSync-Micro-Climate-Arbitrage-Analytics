@@ -71,7 +71,7 @@ def render_auth_page():
                 with st.form("login_form"):
                     email = st.text_input("Work Email", placeholder="e.g. trader@infotact.in")
                     password = st.text_input("Password", type="password", placeholder="Enter your password")
-                    if st.form_submit_button("Sign In →", type="primary", use_container_width=True):
+                    if st.form_submit_button("Sign In →", type="primary", width="stretch"):
                         if email.strip() and password.strip():
                             ok, user_data, msg = authenticate_user(email, password)
                             if ok:
@@ -87,7 +87,7 @@ def render_auth_page():
                     with st.expander(f"{icon} {label}"):
                         st.caption(f"Email: `{info['email']}` | Pass: `{info['password']}`")
                         st.caption(info["desc"])
-                        if st.button(f"Enter as {info['role']}", key=f"demo_{idx}", use_container_width=True):
+                        if st.button(f"Enter as {info['role']}", key=f"demo_{idx}", width="stretch"):
                             ok, user_data, msg = authenticate_user(info["email"], info["password"])
                             if ok:
                                 _complete_login(user_data)
@@ -105,7 +105,7 @@ def render_auth_page():
                         reg_pass_confirm = st.text_input("Confirm Password", type="password", placeholder="Re-enter")
                     role = st.selectbox("Select Role", list(ROLES.keys()))
                     org = st.text_input("Team / Organization", placeholder="AtmoSync Project Team")
-                    if st.form_submit_button("Create Account", type="primary", use_container_width=True):
+                    if st.form_submit_button("Create Account", type="primary", width="stretch"):
                         if not (name.strip() and reg_email.strip() and reg_pass.strip()):
                             st.warning("Please fill in name, email and password.")
                         elif reg_pass != reg_pass_confirm:

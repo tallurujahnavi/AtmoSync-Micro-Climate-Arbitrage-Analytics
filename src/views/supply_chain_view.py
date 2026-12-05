@@ -36,7 +36,7 @@ def render_supply_chain_view():
         st.markdown("## 🚚 Supply Chain Analyst — Operations Monitor")
         st.caption("GPS route compliance · IoT sensor health · Kafka→Snowflake→dbt pipeline · Sustainability reporting")
     with h2:
-        if st.button("🔄 Refresh GPS & Sensor Feed", use_container_width=True):
+        if st.button("🔄 Refresh GPS & Sensor Feed", width="stretch"):
             st.session_state.pop("fleet_data", None)
             st.toast("GPS feed and IoT sensor stream updated!")
 
@@ -92,7 +92,7 @@ def render_supply_chain_view():
         )
         key = "map_style" if hasattr(px, "scatter_map") else "mapbox_style"
         fig_map.update_layout(**{key: "open-street-map"}, margin=dict(l=0, r=0, t=20, b=0))
-        st.plotly_chart(fig_map, use_container_width=True)
+        st.plotly_chart(fig_map, width="stretch")
 
         geo_rows = [{
             "Container": g.container_id,
@@ -121,7 +121,7 @@ def render_supply_chain_view():
         elif sel_comp == "Compliant Only":
             filtered_gdf = filtered_gdf[filtered_gdf["Compliant"] == "✅ Yes"]
 
-        st.dataframe(filtered_gdf, use_container_width=True, hide_index=True)
+        st.dataframe(filtered_gdf, width="stretch", hide_index=True)
 
         breaches = filtered_gdf[filtered_gdf["Compliant"] == "❌ Off-Route"]
         if not breaches.empty:
@@ -155,7 +155,7 @@ def render_supply_chain_view():
                 "calibrated_temp_celsius": "#2563eb",
             },
         )
-        st.plotly_chart(fig_cal, use_container_width=True)
+        st.plotly_chart(fig_cal, width="stretch")
 
         cal_cols = [
             "container_id", "commodity", "internal_temp_celsius", "calibrated_temp_celsius",
@@ -163,7 +163,7 @@ def render_supply_chain_view():
         ]
         st.dataframe(
             calibrated_df[[c for c in cal_cols if c in calibrated_df.columns]].round(2),
-            use_container_width=True, hide_index=True,
+            width="stretch", hide_index=True,
         )
 
     # ── Tab 3: Kafka→Snowflake→dbt Pipeline ───────────────────────────────────
@@ -179,7 +179,7 @@ def render_supply_chain_view():
         with p1:
             st.markdown("**Kafka Streaming Benchmark**")
             st.caption("Streams 500 simulated IoT events and measures throughput & consumer lag.")
-            if st.button("🚀 Run Kafka Stream Test (500 events)", type="primary", use_container_width=True):
+            if st.button("🚀 Run Kafka Stream Test (500 events)", type="primary", width="stretch"):
                 bench = run_pipeline_benchmark(events_to_stream=500)
                 b1, b2, b3 = st.columns(3)
                 b1.metric("Throughput", f"{bench['overall_throughput_events_per_sec']:,} msg/s")
@@ -190,7 +190,7 @@ def render_supply_chain_view():
         with p2:
             st.markdown("**dbt / Python Model Latency**")
             st.caption("Runs 50 spoilage and geospatial calculations and checks SLA compliance (<10ms).")
-            if st.button("⏱️ Run SLA Latency Check (50 runs)", use_container_width=True):
+            if st.button("⏱️ Run SLA Latency Check (50 runs)", width="stretch"):
                 sla = audit_pipeline_sla_benchmarks(num_runs=50)
                 s1, s2, s3 = st.columns(3)
                 s1.metric("Spoilage Model", f"{sla['kinetics_avg_latency_ms']} ms",
@@ -255,14 +255,14 @@ def render_supply_chain_view():
             px.bar(chart_df, x="Impact Category", y="Tonnes CO₂e", color="Impact Category",
                    color_discrete_sequence=["#16a34a", "#dc2626", "#2563eb"],
                    title="Carbon Emissions: Avoided vs Reroute Fuel (t CO₂e)"),
-            use_container_width=True,
+            width="stretch",
         )
         st.download_button(
             "📜 Download Sustainability Report (.md)",
             data=generate_esg_executive_report(esg),
             file_name="atmosync_esg_report.md",
             mime="text/markdown",
-            use_container_width=True,
+            width="stretch",
         )
 
     # ── Tab 5: Reports & Audit Log ────────────────────────────────────────────
@@ -286,14 +286,14 @@ def render_supply_chain_view():
             data=fleet_csv,
             file_name=f"atmosync_fleet_{audit['report_id']}.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
         d2.download_button(
             "📜 Download Audit Summary (.md)",
             data=audit["markdown_content"],
             file_name=f"{audit['report_id']}_summary.md",
             mime="text/markdown",
-            use_container_width=True,
+            width="stretch",
         )
 
         st.divider()
@@ -306,11 +306,11 @@ def render_supply_chain_view():
         user_role = st.session_state.get("user", {}).get("role", "Supply Chain Analyst")
 
         c1, c2 = st.columns(2)
-        if c1.button("✅ Test: Export Compliance Report (Allowed)", use_container_width=True):
+        if c1.button("✅ Test: Export Compliance Report (Allowed)", width="stretch"):
             authorize_action(user_email, user_role, "EXPORT_COMPLIANCE_REPORT",
                              audit["report_id"], "Supply Chain Analyst")
             st.success("✅ Action permitted and logged.")
-        if c2.button("🚫 Test: Approve Trader Reroute (Blocked)", use_container_width=True):
+        if c2.button("🚫 Test: Approve Trader Reroute (Blocked)", width="stretch"):
             authorize_action(user_email, user_role, "EXECUTE_TRADER_REROUTE",
                              "CONT-001", "Commodities Trader")
             st.error("🚫 Action blocked — Trader-only permission required.")

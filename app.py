@@ -15,6 +15,9 @@ from views.auth_view import render_auth_page
 from views.cold_chain_view import render_cold_chain_view
 from views.agro_view import render_agro_suitability_view
 from views.supply_chain_view import render_supply_chain_view
+from alerts import get_alert_history
+from arbitrage import CROPS
+from audit_logger import GLOBAL_AUDIT_LEDGER
 
 st.set_page_config(page_title="AtmoSync: Micro-Climate Arbitrage", page_icon="🌾", layout="wide")
 
@@ -75,7 +78,7 @@ st.sidebar.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-if st.sidebar.button("🚪 Sign Out", use_container_width=True):
+if st.sidebar.button("🚪 Sign Out", width="stretch"):
     st.session_state["authenticated"] = False
     st.session_state["user"] = None
     st.rerun()
@@ -97,6 +100,19 @@ for role_name, (ws_title, _) in [
         st.sidebar.caption(f"🔒 {ws_title} *(Only for {role_name})*")
 
 st.sidebar.divider()
+st.sidebar.markdown("### 📌 Role Quick-Pulse")
+if resolved_role == "Commodities Trader":
+    recent_alerts = get_alert_history(limit=25)
+    st.sidebar.info(f"🔔 **{len(recent_alerts)}** arbitrage alerts logged\n\nFocus: Capital protection & reroute P&L")
+elif resolved_role == "Agronomist":
+    st.sidebar.info(f"🌱 **{len(CROPS)}** staple crops modeled\n\nSeasons: Kharif / Rabi / Zaid\n\nML Scenarios: +1.5°C to +3.0°C")
+else:
+    sec_stats = GLOBAL_AUDIT_LEDGER.get_audit_summary()
+    st.sidebar.info(
+        f"🛡️ **{sec_stats['total_events_logged']}** RBAC events audited  \n"
+        f"🚫 **{sec_stats['incidents_blocked']}** cross-role attempts blocked"
+    )
+
 st.sidebar.caption("Stack: Python IoT • Kafka Sim • Snowflake SQL • dbt • Streamlit")
 
 render_fn()
