@@ -13,21 +13,18 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+# Add src folder to Python path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-# Add src directory to Python path
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SRC_PATH = PROJECT_ROOT / "src"
-
-sys.path.insert(0, str(SRC_PATH))
-
-
-# Import data loader functions
 from data_loader import (
     load_dataset,
     generate_validation_summary,
     inspect_dataset_structure,
     generate_data_dictionary,
 )
+
+
+
 
 
 # --------------------------------------------------
