@@ -85,4 +85,4 @@ if __name__ == "__main__":
     test_slack_block_kit_payload()
     test_email_alert_payload()
     test_alert_dispatch_and_history()
-    print("All Alert Notification unit tests passed successfully!")
+    print("All Alert Notification units tests passed successfully!")
