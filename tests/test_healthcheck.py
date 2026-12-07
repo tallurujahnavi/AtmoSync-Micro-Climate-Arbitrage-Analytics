@@ -26,12 +26,19 @@ class TestHealthcheck(unittest.TestCase):
         res = check_directory_structure(root)
         self.assertIn("src", res)
         self.assertIn("tests", res)
+        self.assertIn("docs", res)
         self.assertTrue(all(res.values()))
 
     def test_module_imports(self):
         res = check_module_imports()
         for mod, status in res.items():
             self.assertIs(status, True, f"Failed importing {mod}: {status}")
+
+    def test_healthcheck_matches_module_registry(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+        from __init__ import MODULE_REGISTRY
+        res = check_module_imports()
+        self.assertEqual(set(res.keys()), set(MODULE_REGISTRY))
 
     def test_math_sanity(self):
         self.assertTrue(run_math_sanity_check())

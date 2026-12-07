@@ -143,6 +143,14 @@ class TestRoleViewSeparation(unittest.TestCase):
         self.assertIn("rerouted_containers", trader_src)
         self.assertIn("Approved this session", trader_src)
 
+    def test_profit_and_alert_csv_exports_present(self):
+        with open(VIEW_FILES["Commodities Trader"], "r", encoding="utf-8") as f:
+            trader_src = f.read()
+        with open(VIEW_FILES["Agronomist"], "r", encoding="utf-8") as f:
+            agro_src = f.read()
+        self.assertIn("atmosync_alert_history.csv", trader_src)
+        self.assertIn("_profit_rankings.csv", agro_src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

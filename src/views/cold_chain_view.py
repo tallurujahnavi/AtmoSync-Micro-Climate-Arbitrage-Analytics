@@ -310,10 +310,15 @@ def render_cold_chain_view():
         history = get_alert_history(limit=8)
         if history:
             st.markdown("#### 📜 Alert History")
-            st.dataframe(
-                pd.DataFrame(history)[[
-                    "alert_id", "dispatched_at", "container_id",
-                    "commodity", "arbitrage_gain_usd", "target_diversion", "status"
-                ]],
-                width="stretch", hide_index=True,
+            hist_df = pd.DataFrame(history)[[
+                "alert_id", "dispatched_at", "container_id",
+                "commodity", "arbitrage_gain_usd", "target_diversion", "status"
+            ]]
+            st.dataframe(hist_df, width="stretch", hide_index=True)
+            st.download_button(
+                "📥 Download Alert History (.csv)",
+                data=hist_df.to_csv(index=False),
+                file_name="atmosync_alert_history.csv",
+                mime="text/csv",
+                width="stretch",
             )

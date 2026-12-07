@@ -22,7 +22,7 @@ def check_python_version() -> bool:
 
 
 def check_directory_structure(root_dir: str) -> dict:
-    required_dirs = ["src", "tests", "data", "sql", "dbt"]
+    required_dirs = ["src", "tests", "data", "sql", "dbt", "docs"]
     results = {}
     for d in required_dirs:
         path = os.path.join(root_dir, d)
@@ -31,28 +31,9 @@ def check_directory_structure(root_dir: str) -> dict:
 
 
 def check_module_imports() -> dict:
-    modules = [
-        "arbitrage",
-        "auth",
-        "iot_simulator",
-        "spoilage_arbitrage",
-        "kafka_pipeline",
-        "economics",
-        "alerts",
-        "ml_forecaster",
-        "reports",
-        "esg_sustainability",
-        "sensor_calibration",
-        "profiler",
-        "websocket_gateway",
-        "audit_logger",
-        "geofencing",
-        "tax_fuel_optimizer",
-        "data_quality",
-        "monte_carlo_risk",
-    ]
+    from __init__ import MODULE_REGISTRY
     results = {}
-    for mod in modules:
+    for mod in MODULE_REGISTRY:
         try:
             __import__(mod)
             results[mod] = True

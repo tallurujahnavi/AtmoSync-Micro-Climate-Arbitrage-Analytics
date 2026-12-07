@@ -230,25 +230,30 @@ def render_agro_suitability_view():
         ranked = compute_location_economic_rankings(loc, crop=crop, base_loc_name=hub,
                                                     farm_size_ha=farm_ha)
         if not ranked.empty:
-            st.dataframe(
-                ranked[[
-                    "location_name", "region", "distance_km", "target_csi",
-                    "csi_gain", "yield_gain_q", "gross_revenue_inr",
-                    "haulage_cost_inr", "net_profit_inr", "breakeven_km"
-                ]].round(2).rename(columns={
-                    "location_name": "City", "region": "State",
-                    "distance_km": "Distance (km)", "target_csi": "CSI",
-                    "csi_gain": "CSI Gain", "yield_gain_q": "Extra Yield (q)",
-                    "gross_revenue_inr": "Revenue (₹)", "haulage_cost_inr": "Haulage (₹)",
-                    "net_profit_inr": "Net Profit (₹)", "breakeven_km": "Breakeven (km)",
-                }),
-                width="stretch", hide_index=True,
-            )
+            econ_tbl = ranked[[
+                "location_name", "region", "distance_km", "target_csi",
+                "csi_gain", "yield_gain_q", "gross_revenue_inr",
+                "haulage_cost_inr", "net_profit_inr", "breakeven_km"
+            ]].round(2).rename(columns={
+                "location_name": "City", "region": "State",
+                "distance_km": "Distance (km)", "target_csi": "CSI",
+                "csi_gain": "CSI Gain", "yield_gain_q": "Extra Yield (q)",
+                "gross_revenue_inr": "Revenue (₹)", "haulage_cost_inr": "Haulage (₹)",
+                "net_profit_inr": "Net Profit (₹)", "breakeven_km": "Breakeven (km)",
+            })
+            st.dataframe(econ_tbl, width="stretch", hide_index=True)
             st.plotly_chart(
                 px.bar(ranked.head(10), x="location_name", y="net_profit_inr",
                        color="net_profit_inr", color_continuous_scale="RdYlGn",
                        title=f"Top 10 Locations by Net Profit (₹) vs {hub}",
                        labels={"location_name": "City", "net_profit_inr": "Net Profit (₹)"}),
+                width="stretch",
+            )
+            st.download_button(
+                f"📥 Download {crop} Yield & Profit (.csv)",
+                data=econ_tbl.to_csv(index=False),
+                file_name=f"atmosync_{crop.lower().replace(' ', '_')}_profit_rankings.csv",
+                mime="text/csv",
                 width="stretch",
             )
 
