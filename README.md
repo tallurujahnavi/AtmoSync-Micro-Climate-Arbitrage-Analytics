@@ -224,6 +224,7 @@ Data visualization helps understand the relationship between temperature and hum
 2. Automated Slack webhook and Email alert dispatcher (`src/alert_dispatcher.py`, `tests/test_alert_dispatcher.py`) with threshold triggers and cooldown deduplication.
 3. Orchestrated pipeline runner & healthcheck CLI (`scripts/run_pipeline.py`, `tests/test_run_pipeline.py`) linking simulation, Kafka streaming, spoilage scoring, arbitrage optimization, and alert dispatch.
 4. Cold-chain compliance audit report & CSV/JSON exporter (`src/report_exporter.py`, `tests/test_report_exporter.py`).
+5. Multi-seed $Q_{10}$ spoilage & arbitrage model evaluation runner (`scripts/evaluate_arbitrage_model.py`, `reports/model_evaluation_summary.md`, `tests/test_evaluate_arbitrage_model.py`).
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
