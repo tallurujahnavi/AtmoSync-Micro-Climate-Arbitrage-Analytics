@@ -114,6 +114,9 @@ def render_cold_chain_view():
         if not at_risk.empty:
             st.divider()
             st.markdown("#### ⚡ Approve a Reroute")
+            approved_set = st.session_state["rerouted_containers"]
+            if approved_set:
+                st.success(f"📦 Approved this session ({len(approved_set)}): {', '.join(sorted(approved_set))}")
             target_id = st.selectbox("Select container to reroute", at_risk["container_id"].tolist())
             row = at_risk[at_risk["container_id"] == target_id].iloc[0]
 

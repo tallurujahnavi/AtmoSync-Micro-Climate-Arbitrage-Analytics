@@ -127,6 +127,22 @@ class TestRoleViewSeparation(unittest.TestCase):
         self.assertEqual(recent[0]["Action"], "EXPORT")
         self.assertTrue(recent[0]["Hash"].endswith("…"))
 
+    def test_release_docs_and_changelog_present(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        for rel_path in [
+            "CHANGELOG.md",
+            os.path.join("docs", "MODULE_REFERENCE.md"),
+            os.path.join("docs", "VIVA_QA.md"),
+            os.path.join("docs", "PROJECT_REPORT.md"),
+        ]:
+            self.assertTrue(os.path.isfile(os.path.join(root, rel_path)), f"Missing {rel_path}")
+
+    def test_trader_session_reroute_tracking(self):
+        with open(VIEW_FILES["Commodities Trader"], "r", encoding="utf-8") as f:
+            trader_src = f.read()
+        self.assertIn("rerouted_containers", trader_src)
+        self.assertIn("Approved this session", trader_src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

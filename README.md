@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![dbt Core](https://img.shields.io/badge/dbt-Core-orange.svg)](https://www.getdbt.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red.svg)](https://streamlit.io/)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-83%20Passing-brightgreen.svg)]()
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-88%20Passing-brightgreen.svg)]()
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 
 ---
@@ -119,6 +119,7 @@ atmosync-microclimate/
 ├── Dockerfile                          # Multi-stage container build
 ├── docker-compose.yml                  # Containerized service orchestration
 ├── README.md                           # Project documentation
+├── CHANGELOG.md                        # Release notes & version milestones (v0.1.0 – v1.0.0)
 ├── .streamlit/
 │   └── config.toml                     # Streamlit theme & headless server configuration
 ├── .github/workflows/ci.yml            # GitHub Actions CI matrix (lint + unit tests)
@@ -145,7 +146,8 @@ atmosync-microclimate/
 │   ├── FINAL_SYSTEM_ARCHITECTURE.md    # End-to-end architecture & data flow
 │   ├── BENCHMARK_RESULTS.md            # Latency SLA & throughput benchmarks
 │   ├── MODULE_REFERENCE.md             # Complete API & usage reference for all 19 modules
-│   └── VIVA_QA.md                      # Presentation & oral defense Q&A guide
+│   ├── VIVA_QA.md                      # Presentation & oral defense Q&A guide
+│   └── PROJECT_REPORT.md               # Final project completion report & future scope
 ├── src/
 │   ├── auth.py                         # SHA-256 auth, registration & role definitions
 │   ├── iot_simulator.py                # Container IoT sensor telemetry generator
@@ -171,7 +173,7 @@ atmosync-microclimate/
 │       ├── cold_chain_view.py          # Commodities Trader dashboard
 │       ├── agro_view.py                # Agronomist dashboard
 │       └── supply_chain_view.py        # Supply Chain Analyst dashboard
-└── tests/                              # 20 unit & integration test suites (83 tests total)
+└── tests/                              # 20 unit & integration test suites (88 tests total)
     ├── test_alerts.py
     ├── test_arbitrage.py
     ├── test_audit_logger.py
@@ -210,7 +212,7 @@ pip install -r requirements.txt
 python scripts/healthcheck.py
 ```
 
-### 3. Run All 83 Unit & Integration Tests
+### 3. Run All 88 Unit & Integration Tests
 ```powershell
 python -m unittest discover -s tests -p "test_*.py"
 ```
@@ -232,3 +234,5 @@ streamlit run app.py
 - [Pipeline Performance & SLA Benchmarks](docs/BENCHMARK_RESULTS.md)
 - [Module Reference & Usage Guide](docs/MODULE_REFERENCE.md)
 - [Viva & Project Presentation Q&A Guide](docs/VIVA_QA.md)
+- [Project Completion Report](docs/PROJECT_REPORT.md)
+- [Release Changelog](CHANGELOG.md)

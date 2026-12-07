@@ -57,6 +57,7 @@ def render_auth_page():
             st.markdown("🚚 **Supply Chain Analyst**")
             st.caption("Track GPS routes, monitor IoT sensor health, audit the Kafka→Snowflake→dbt pipeline, and download compliance reports.")
 
+        st.caption("👥 **Team:** Jahnavi Talluru (Lead), Sasi & Bushra · 19 Analytics Modules · Strict RBAC")
         st.caption("⚠️ All IoT telemetry and market feeds are simulated for academic demonstration.")
 
     # ── Right: Sign-in card ───────────────────────────────────────────────────
