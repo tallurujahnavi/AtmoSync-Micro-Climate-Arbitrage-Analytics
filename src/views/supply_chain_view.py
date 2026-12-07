@@ -321,3 +321,8 @@ def render_supply_chain_view():
 |---|---|---|
 | **{summary['total_events_logged']}** | **{summary['incidents_blocked']}** | **{'✅ Verified' if summary['chain_integrity_verified'] else '❌ Tampered'}** |
 """)
+
+        recent_events = GLOBAL_AUDIT_LEDGER.get_recent_events(limit=8)
+        if recent_events:
+            st.markdown("##### 📜 Recent Cryptographically Chained Audit Events")
+            st.dataframe(pd.DataFrame(recent_events), width="stretch", hide_index=True)

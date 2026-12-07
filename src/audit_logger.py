@@ -83,6 +83,20 @@ class SecurityAuditLedger:
     def get_security_incidents(self) -> List[SecurityAuditEvent]:
         return [e for e in self._chain if e.status != "ALLOWED"]
 
+    def get_recent_events(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Returns the most recent audit events formatted for UI display."""
+        return [
+            {
+                "Event ID": e.event_id,
+                "Role": e.user_role,
+                "Action": e.action_attempted,
+                "Resource": e.resource_id,
+                "Status": e.status,
+                "Hash": f"{e.event_hash[:12]}…",
+            }
+            for e in reversed(self._chain[-limit:])
+        ]
+
     def get_audit_summary(self) -> Dict[str, Any]:
         return {
             "total_events_logged": len(self._chain),

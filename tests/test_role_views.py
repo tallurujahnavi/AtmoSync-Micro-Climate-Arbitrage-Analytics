@@ -118,6 +118,15 @@ class TestRoleViewSeparation(unittest.TestCase):
         self.assertIn("get_alert_history", src)
         self.assertIn("GLOBAL_AUDIT_LEDGER", src)
 
+    def test_audit_ledger_recent_events_formatting(self):
+        from audit_logger import SecurityAuditLedger
+        ledger = SecurityAuditLedger()
+        ledger.log_event("test@atmosync.org", "Supply Chain Analyst", "EXPORT", "RPT-1", "ALLOWED")
+        recent = ledger.get_recent_events(limit=5)
+        self.assertEqual(len(recent), 1)
+        self.assertEqual(recent[0]["Action"], "EXPORT")
+        self.assertTrue(recent[0]["Hash"].endswith("…"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
