@@ -19,7 +19,7 @@ from alerts import get_alert_history
 from arbitrage import CROPS
 from audit_logger import GLOBAL_AUDIT_LEDGER
 
-st.set_page_config(page_title="AtmoSync: Micro-Climate Arbitrage", page_icon="🌾", layout="wide")
+st.set_page_config(page_title="AtmoSync: Micro--Climate Arbitrage", page_icon="🌾", layout="wide")
 
 ROLE_WORKSPACE_MAP = {
     "Commodities Trader": ("💼 Trader Arbitrage Dashboard", render_cold_chain_view),
