@@ -4,11 +4,15 @@ Validates password hashing, user registration, authentication flow, and RBAC per
 """
 
 import sys
+import tempfile
+import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+import auth
 from auth import (
     hash_password,
     authenticate_user,
@@ -18,66 +22,60 @@ from auth import (
 )
 
 
-def test_password_hashing():
-    pw1 = "testpassword123"
-    hash1 = hash_password(pw1)
-    assert len(hash1) == 64  # SHA-256 is 64 hex characters
-    assert hash1 == hash_password(pw1)
-    assert hash1 != hash_password("differentpassword")
+class TestAuth(unittest.TestCase):
 
+    def test_password_hashing(self):
+        pw1 = "testpassword123"
+        hash1 = hash_password(pw1)
+        self.assertEqual(len(hash1), 64)
+        self.assertEqual(hash1, hash_password(pw1))
+        self.assertNotEqual(hash1, hash_password("differentpassword"))
 
-def test_demo_accounts_authentication():
-    demo_users = get_demo_accounts()
-    assert len(demo_users) >= 3
+    def test_demo_accounts_authentication(self):
+        demo_users = get_demo_accounts()
+        self.assertGreaterEqual(len(demo_users), 3)
 
-    # Test login for Commodities Trader (Trading Desk)
-    trader = demo_users["Commodities Trader (Trading Desk)"]
-    t_ok, t_user, _ = authenticate_user(trader["email"], trader["password"])
-    assert t_ok is True
-    assert t_user["role"] == "Commodities Trader"
+        trader = demo_users["Commodities Trader (Trading Desk)"]
+        t_ok, t_user, _ = authenticate_user(trader["email"], trader["password"])
+        self.assertTrue(t_ok)
+        self.assertEqual(t_user["role"], "Commodities Trader")
 
-    # Test login for Jahnavi (Agronomist)
-    agro = demo_users["Agronomist (Crop & Climate Lab)"]
-    success, user_info, msg = authenticate_user(agro["email"], agro["password"])
-    assert success is True
-    assert user_info["role"] == "Agronomist"
-    assert "Jahnavi" in user_info["name"]
+        agro = demo_users["Agronomist (Crop & Climate Lab)"]
+        success, user_info, _ = authenticate_user(agro["email"], agro["password"])
+        self.assertTrue(success)
+        self.assertEqual(user_info["role"], "Agronomist")
+        self.assertIn("Jahnavi", user_info["name"])
 
-    # Test login failure with wrong password
-    bad_login, bad_info, bad_msg = authenticate_user(agro["email"], "wrong_password_xyz")
-    assert bad_login is False
-    assert bad_info is None
-    assert "Incorrect password" in bad_msg
+        bad_login, bad_info, bad_msg = authenticate_user(agro["email"], "wrong_password_xyz")
+        self.assertFalse(bad_login)
+        self.assertIsNone(bad_info)
+        self.assertIn("Incorrect password", bad_msg)
 
+    def test_user_registration(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            temp_users = Path(tmpdir) / "users.json"
+            with patch.object(auth, "USER_DATA_FILE", temp_users):
+                new_email = "mentor_eval@infotact.in"
+                new_pass = "mentorPass2026"
+                success, msg = register_user(
+                    name="Infotact Mentor",
+                    email=new_email,
+                    password=new_pass,
+                    role="Farm Manager",
+                    organization="Infotact Academic Evaluation",
+                )
+                self.assertTrue(success or "already exists" in msg)
 
-def test_user_registration():
-    new_email = "mentor_eval@infotact.in"
-    new_pass = "mentorPass2026"
-    success, msg = register_user(
-        name="Infotact Mentor",
-        email=new_email,
-        password=new_pass,
-        role="Farm Manager",
-        organization="Infotact Academic Evaluation",
-    )
-    assert success is True or "already exists" in msg
+                auth_ok, auth_user, _ = authenticate_user(new_email, new_pass)
+                self.assertTrue(auth_ok)
+                self.assertEqual(auth_user["name"], "Infotact Mentor")
+                self.assertEqual(auth_user["role"], "Farm Manager")
 
-    # Authenticate newly created account
-    auth_ok, auth_user, _ = authenticate_user(new_email, new_pass)
-    assert auth_ok is True
-    assert auth_user["name"] == "Infotact Mentor"
-    assert auth_user["role"] == "Farm Manager"
-
-
-def test_role_definitions():
-    assert "Agronomist" in ROLES
-    assert "Farm Manager" in ROLES
-    assert "Supply Chain Analyst" in ROLES
+    def test_role_definitions(self):
+        self.assertIn("Agronomist", ROLES)
+        self.assertIn("Farm Manager", ROLES)
+        self.assertIn("Supply Chain Analyst", ROLES)
 
 
 if __name__ == "__main__":
-    test_password_hashing()
-    test_demo_accounts_authentication()
-    test_user_registration()
-    test_role_definitions()
-    print("All auth unit tests passed successfully!")
+    unittest.main(verbosity=2)

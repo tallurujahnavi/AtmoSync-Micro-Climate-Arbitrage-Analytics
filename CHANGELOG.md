@@ -2,6 +2,12 @@
 
 All notable milestones across the AtmoSync project are documented in this file.
 
+## [1.0.1] — 2026-12-08
+### Fixed & Verified (Full Test Discovery)
+- **Full `unittest` Discovery Across All 20 Suites (`114 Tests`)**: Migrated 6 standalone test modules (`test_alerts.py`, `test_arbitrage.py`, `test_auth.py`, `test_economics.py`, `test_kafka_pipeline.py`, `test_spoilage_arbitrage.py`) to `unittest.TestCase` classes so `python -m unittest discover` and GitHub Actions CI run every single suite instead of skipping function-only files.
+- **Test Isolation**: Mocked `ALERT_LOG_FILE` and `USER_DATA_FILE` with temporary directories in `test_alerts.py` and `test_auth.py` so running tests never mutates tracked JSON data files.
+- **Healthcheck & Exports**: Synced `scripts/healthcheck.py` with all 19 modules in `MODULE_REGISTRY` and added profit/alert CSV downloads across Agronomist and Trader views.
+
 ## [1.0.0] — 2026-12-06
 ### Added & Polished (Week 4)
 - **Role-Exclusive Sidebar Themes & Quick-Pulse Widgets** (`app.py`): Amber/gold financial desk pulse for Commodities Traders, emerald green crop/season summary for Agronomists, and royal blue RBAC audit pulse for Supply Chain Analysts.
