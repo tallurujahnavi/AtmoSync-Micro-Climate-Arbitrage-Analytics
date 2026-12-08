@@ -361,3 +361,13 @@ The validation summary provides an overview of:
 7. Overall data validation status.
 
 This process helps identify data quality issues and supports reliable downstream climate analysis.
+
+## Running the AtmoSync Dashboard
+
+1. Open the project directory in VS Code.
+2. Install the required Python dependencies.
+3. Keep the climate dataset inside the data/raw directory.
+4. Run the Streamlit application using the command below.
+
+```bash
+py -3.13 -m streamlit run app.py
