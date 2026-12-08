@@ -86,17 +86,19 @@ def find_dataset_path(
     )
 
 
+
 def _count_invalid_values(
     series: pd.Series,
     minimum: float,
     maximum: Optional[float],
 ) -> int:
-    """Count non-numeric and out-of-range values."""
+    """Count non-numeric, infinite, and out-of-range values."""
 
     numeric = pd.to_numeric(series, errors="coerce")
 
     invalid = (
         (series.notna() & numeric.isna())
+        | numeric.isin([float("inf"), float("-inf")])
         | (numeric < minimum)
     )
 
