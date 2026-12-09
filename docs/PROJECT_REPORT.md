@@ -37,7 +37,7 @@
 
 ## 4. Verification & Results
 - **Pre-Flight Environment Healthcheck:** `python scripts/healthcheck.py` passes runtime, directory layout, all 19 module imports, and $Q_{10}$ kinetics math checks (`Status: HEALTHY`).
-- **Automated Test Suite:** 20 unit and integration test suites totaling **114 passing tests** validating analytical formulas, edge cases, RBAC boundaries, end-to-end exports, and dependency hygiene.
+- **Automated Test Suite:** 20 unit and integration test suites totaling **115 passing tests** validating analytical formulas, edge cases, RBAC boundaries, end-to-end exports, and dependency hygiene.
 - **Containerization & CI:** Multi-stage `Dockerfile`, `docker-compose.yml`, `.streamlit/config.toml`, and GitHub Actions CI matrix across Python 3.11, 3.12, and 3.13.
 
 ---

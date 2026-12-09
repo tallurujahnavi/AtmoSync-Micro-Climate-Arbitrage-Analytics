@@ -33,7 +33,7 @@ DEFAULT_USERS: Dict[str, Dict] = {
         "name": "Jahnavi Talluru",
         "email": "jahnavi@atmosync.org",
         "role": "Agronomist",
-        "organization": "B.Tech Agro-Climate Research",
+        "organization": "AtmoSync Agro-Climate Research",
         # sha256 for "agro2026"
         "password_hash": "077d1cf29426c4cda94f4134632c9d19533de0d870732519896f69ae9acdcb7f",
     },
@@ -110,7 +110,7 @@ def register_user(
     email: str,
     password: str,
     role: str = "Agronomist",
-    organization: str = "B.Tech Project Team"
+    organization: str = "AtmoSync Project Team"
 ) -> Tuple[bool, str]:
     """
     Registers a new user account into the local datastore.

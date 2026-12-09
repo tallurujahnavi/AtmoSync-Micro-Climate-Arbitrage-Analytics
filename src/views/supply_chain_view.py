@@ -83,17 +83,6 @@ def render_supply_chain_view():
             icon="🛣️"
         )
 
-        scatter_fn = getattr(px, "scatter_map", None) or px.scatter_mapbox
-        fig_map = scatter_fn(
-            fleet_df, lat="current_latitude", lon="current_longitude",
-            color="origin", size="cargo_tonnage", hover_name="container_id",
-            hover_data=["commodity", "primary_destination", "dist_to_secondary_km"],
-            zoom=4.5, height=460,
-        )
-        key = "map_style" if hasattr(px, "scatter_map") else "mapbox_style"
-        fig_map.update_layout(**{key: "open-street-map"}, margin=dict(l=0, r=0, t=20, b=0))
-        st.plotly_chart(fig_map, width="stretch")
-
         geo_rows = [{
             "Container": g.container_id,
             "Corridor": g.corridor_name,
@@ -120,6 +109,21 @@ def render_supply_chain_view():
             filtered_gdf = filtered_gdf[filtered_gdf["Compliant"] == "❌ Off-Route"]
         elif sel_comp == "Compliant Only":
             filtered_gdf = filtered_gdf[filtered_gdf["Compliant"] == "✅ Yes"]
+
+        map_df = fleet_df[fleet_df["container_id"].isin(filtered_gdf["Container"])]
+        if not map_df.empty:
+            scatter_fn = getattr(px, "scatter_map", None) or px.scatter_mapbox
+            fig_map = scatter_fn(
+                map_df, lat="current_latitude", lon="current_longitude",
+                color="origin", size="cargo_tonnage", hover_name="container_id",
+                hover_data=["commodity", "primary_destination", "dist_to_secondary_km"],
+                zoom=4.5, height=460,
+            )
+            key = "map_style" if hasattr(px, "scatter_map") else "mapbox_style"
+            fig_map.update_layout(**{key: "open-street-map"}, margin=dict(l=0, r=0, t=20, b=0))
+            st.plotly_chart(fig_map, width="stretch")
+        else:
+            st.info("No containers match the current corridor/status filter on the map.")
 
         st.dataframe(filtered_gdf, width="stretch", hide_index=True)
 

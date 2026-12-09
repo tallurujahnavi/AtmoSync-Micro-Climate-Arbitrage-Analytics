@@ -114,5 +114,6 @@ else:
     )
 
 st.sidebar.caption("Stack: Python IoT • Kafka Sim • Snowflake SQL • dbt • Streamlit")
+st.sidebar.caption("Release v1.0.2 · Infotact Solutions")
 
 render_fn()

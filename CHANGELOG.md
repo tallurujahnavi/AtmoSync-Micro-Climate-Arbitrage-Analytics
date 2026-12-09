@@ -2,6 +2,12 @@
 
 All notable milestones across the AtmoSync project are documented in this file.
 
+## [1.0.2] — 2026-12-09 (Final Release)
+### Polished & Finalized
+- **Synchronized Supply Chain Map & Table Filtering** (`supply_chain_view.py`): Connected Assigned Corridor and Route Status filters directly to the interactive container GPS map in addition to the compliance table.
+- **Organization Metadata Cleanup** (`auth.py`): Replaced legacy academic default strings with consistent AtmoSync labels across persona profiles and user registration.
+- **Final Documentation & CI Alignment**: Updated architecture specifications (`FINAL_SYSTEM_ARCHITECTURE.md`), added `v1.0.2` sidebar release tag (`app.py`), and verified **115 passing tests** across all 20 suites.
+
 ## [1.0.1] — 2026-12-08
 ### Fixed & Verified (Full Test Discovery)
 - **Full `unittest` Discovery Across All 20 Suites (`114 Tests`)**: Migrated 6 standalone test modules (`test_alerts.py`, `test_arbitrage.py`, `test_auth.py`, `test_economics.py`, `test_kafka_pipeline.py`, `test_spoilage_arbitrage.py`) to `unittest.TestCase` classes so `python -m unittest discover` and GitHub Actions CI run every single suite instead of skipping function-only files.

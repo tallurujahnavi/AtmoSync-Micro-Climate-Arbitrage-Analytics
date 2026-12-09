@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![dbt Core](https://img.shields.io/badge/dbt-Core-orange.svg)](https://www.getdbt.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red.svg)](https://streamlit.io/)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-114%20Passing-brightgreen.svg)]()
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-115%20Passing-brightgreen.svg)]()
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 
 ---
@@ -173,7 +173,7 @@ atmosync-microclimate/
 │       ├── cold_chain_view.py          # Commodities Trader dashboard
 │       ├── agro_view.py                # Agronomist dashboard
 │       └── supply_chain_view.py        # Supply Chain Analyst dashboard
-└── tests/                              # 20 unit & integration test suites (114 tests total)
+└── tests/                              # 20 unit & integration test suites (115 tests total)
     ├── test_alerts.py
     ├── test_arbitrage.py
     ├── test_audit_logger.py
@@ -212,7 +212,7 @@ pip install -r requirements.txt
 python scripts/healthcheck.py
 ```
 
-### 3. Run All 114 Unit & Integration Tests
+### 3. Run All 115 Unit & Integration Tests
 ```powershell
 python -m unittest discover -s tests -p "test_*.py"
 ```

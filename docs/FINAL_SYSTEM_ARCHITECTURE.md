@@ -38,7 +38,7 @@ When thermal drift accelerates degradation, AtmoSync automatically triggers geos
                    │
                    ▼
   [Analytics, ML & Visualization Engine]
-   ├── Streamlit Trader & Agronomist Dashboards
+   ├── Strict RBAC Workspaces (Trader, Agronomist & Supply Chain Analyst)
    ├── Random Forest Climate Forecaster (scikit-learn)
    ├── Carbon Abatement & ESG Modeling (IPCC & EPA)
    ├── Sensor Drift & Vibration Noise Calibration
@@ -88,5 +88,5 @@ $$\text{Net Carbon Saved} = (M_{\text{produce}} \times E_{\text{landfill}}) - (M
 ## 5. Security, DevOps & CI/CD
 - **Docker Multi-Stage Build**: Python 3.11-slim container with built-in healthcheck probes.
 - **Docker Compose**: Containerized application network with persistent data volumes.
-- **GitHub Actions CI/CD**: Automated linting, test discovery across Python 3.11 & 3.12, and pre-flight healthcheck on every commit.
+- **GitHub Actions CI/CD**: Automated linting, full 115-test discovery across Python 3.11, 3.12 & 3.13, and pre-flight healthcheck on every commit.
 - **Automated Healthcheck (`scripts/healthcheck.py`)**: Environment runtime, directory tree, module import, and kinetics math verification.

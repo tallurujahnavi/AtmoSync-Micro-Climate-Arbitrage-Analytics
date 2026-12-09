@@ -151,6 +151,16 @@ class TestRoleViewSeparation(unittest.TestCase):
         self.assertIn("atmosync_alert_history.csv", trader_src)
         self.assertIn("_profit_rankings.csv", agro_src)
 
+    def test_supply_chain_map_syncs_with_filters_and_clean_auth_defaults(self):
+        with open(VIEW_FILES["Supply Chain Analyst"], "r", encoding="utf-8") as f:
+            sc_src = f.read()
+        self.assertIn("map_df = fleet_df[fleet_df[\"container_id\"].isin(filtered_gdf[\"Container\"])]", sc_src)
+
+        auth_path = os.path.join(os.path.dirname(__file__), "..", "src", "auth.py")
+        with open(auth_path, "r", encoding="utf-8") as f:
+            auth_src = f.read()
+        self.assertNotIn("B.Tech", auth_src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
