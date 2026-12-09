@@ -24,9 +24,6 @@ from data_loader import (
 )
 
 
-
-
-
 # --------------------------------------------------
 # SAMPLE DATASET
 # --------------------------------------------------
@@ -74,7 +71,6 @@ def test_load_dataset_missing_required_column(tmp_path):
     """Test missing required column validation."""
 
     df = create_sample_dataset()
-
     df = df.drop(columns=["humidity"])
 
     csv_path = tmp_path / "invalid_data.csv"
@@ -102,7 +98,6 @@ def test_validation_summary_passed():
     """Test validation summary for clean climate data."""
 
     df = create_sample_dataset()
-
     summary = generate_validation_summary(df)
 
     assert summary["total_rows"] == 2
@@ -116,7 +111,6 @@ def test_validation_detects_invalid_humidity():
     """Test detection of humidity outside valid range."""
 
     df = create_sample_dataset()
-
     df.loc[0, "humidity"] = 150
 
     summary = generate_validation_summary(df)
@@ -129,7 +123,6 @@ def test_validation_detects_invalid_temperature():
     """Test detection of invalid temperature values."""
 
     df = create_sample_dataset()
-
     df.loc[0, "temperature_celsius"] = 100
 
     summary = generate_validation_summary(df)
@@ -142,7 +135,6 @@ def test_validation_detects_missing_values():
     """Test missing value detection."""
 
     df = create_sample_dataset()
-
     df.loc[0, "humidity"] = None
 
     summary = generate_validation_summary(df)
@@ -168,6 +160,34 @@ def test_validation_detects_duplicate_rows():
 
 
 # --------------------------------------------------
+# INFINITE VALUE VALIDATION TESTS
+# --------------------------------------------------
+
+def test_validation_detects_positive_infinity():
+    """Test detection of positive infinity in precipitation."""
+
+    df = create_sample_dataset()
+    df.loc[0, "precip_mm"] = float("inf")
+
+    summary = generate_validation_summary(df)
+
+    assert summary["invalid_values"]["precip_mm"] == 1
+    assert summary["overall_status"] == "REVIEW REQUIRED"
+
+
+def test_validation_detects_negative_infinity():
+    """Test detection of negative infinity in precipitation."""
+
+    df = create_sample_dataset()
+    df.loc[0, "precip_mm"] = float("-inf")
+
+    summary = generate_validation_summary(df)
+
+    assert summary["invalid_values"]["precip_mm"] == 1
+    assert summary["overall_status"] == "REVIEW REQUIRED"
+
+
+# --------------------------------------------------
 # DATASET INSPECTION TESTS
 # --------------------------------------------------
 
@@ -175,7 +195,6 @@ def test_inspect_dataset_structure():
     """Test dataset structure inspection."""
 
     df = create_sample_dataset()
-
     result = inspect_dataset_structure(df)
 
     assert result["total_rows"] == 2
@@ -189,7 +208,6 @@ def test_inspect_dataset_date_range():
     """Test date range extraction."""
 
     df = create_sample_dataset()
-
     result = inspect_dataset_structure(df)
 
     assert result["date_range"] is not None
@@ -205,7 +223,6 @@ def test_generate_data_dictionary():
     """Test data dictionary generation."""
 
     df = create_sample_dataset()
-
     dictionary = generate_data_dictionary(df)
 
     assert not dictionary.empty
@@ -225,7 +242,6 @@ def test_data_dictionary_missing_values():
     """Test null count in data dictionary."""
 
     df = create_sample_dataset()
-
     df.loc[0, "humidity"] = None
 
     dictionary = generate_data_dictionary(df)
