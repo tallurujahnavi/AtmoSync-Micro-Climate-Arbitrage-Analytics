@@ -447,26 +447,50 @@ def calculate_regional_average(
 # CLIMATE DATA VALIDATION
 # ============================================================
 
+
 def validate_climate_row(row):
     """
     Validate climate values in a single data row.
+
+    Checks missing, non-numeric, infinite and out-of-range
+    climate values. Supports rain_mm and precip_mm.
     """
+
+    errors = []
 
     required_columns = [
         "temperature_celsius",
         "humidity",
-        "rain_mm",
         "uv_index",
     ]
 
-    errors = []
-
     for column in required_columns:
+        if column not in row:
+            errors.append(f"Missing column: {column}")
+
+    rainfall_column = None
+
+    if "precip_mm" in row:
+        rainfall_column = "precip_mm"
+    elif "rain_mm" in row:
+        rainfall_column = "rain_mm"
+    else:
+        errors.append(
+            "Missing rainfall column: precip_mm or rain_mm"
+        )
+
+    validation_ranges = {
+        "temperature_celsius": (-90, 60),
+        "humidity": (0, 100),
+        "uv_index": (0, 20),
+    }
+
+    if rainfall_column is not None:
+        validation_ranges[rainfall_column] = (0, None)
+
+    for column, (minimum, maximum) in validation_ranges.items():
 
         if column not in row:
-            errors.append(
-                f"Missing column: {column}"
-            )
             continue
 
         try:
@@ -476,47 +500,22 @@ def validate_climate_row(row):
                 errors.append(
                     f"{column} must be a finite number."
                 )
+                continue
+
+            if value < minimum:
+                errors.append(
+                    f"{column} must be at least {minimum}."
+                )
+
+            if maximum is not None and value > maximum:
+                errors.append(
+                    f"{column} must not exceed {maximum}."
+                )
 
         except (TypeError, ValueError):
             errors.append(
                 f"{column} must be numeric."
             )
-
-    if "humidity" in row:
-        try:
-            humidity = float(row["humidity"])
-
-            if not 0 <= humidity <= 100:
-                errors.append(
-                    "Humidity must be between 0 and 100."
-                )
-
-        except (TypeError, ValueError):
-            pass
-
-    if "uv_index" in row:
-        try:
-            uv = float(row["uv_index"])
-
-            if uv < 0:
-                errors.append(
-                    "UV index cannot be negative."
-                )
-
-        except (TypeError, ValueError):
-            pass
-
-    if "rain_mm" in row:
-        try:
-            rain = float(row["rain_mm"])
-
-            if rain < 0:
-                errors.append(
-                    "Rainfall cannot be negative."
-                )
-
-        except (TypeError, ValueError):
-            pass
 
     return errors
 
