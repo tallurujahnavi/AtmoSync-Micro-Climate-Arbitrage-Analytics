@@ -226,6 +226,7 @@ Data visualization helps understand the relationship between temperature and hum
 4. Cold-chain compliance audit report & CSV/JSON exporter (`src/report_exporter.py`, `tests/test_report_exporter.py`).
 5. Multi-seed $Q_{10}$ spoilage & arbitrage model evaluation runner (`scripts/evaluate_arbitrage_model.py`, `reports/model_evaluation_summary.md`, `tests/test_evaluate_arbitrage_model.py`).
 6. Final project architecture & implementation report (`docs/PROJECT_REPORT.md`).
+7. Presentation slide outline, live demo script (`docs/PRESENTATION_OUTLINE.md`), and full Week 2–4 end-to-end test sign-off.
 
 ### 8. Week 2–4 Development Plan (Daily Milestones)
 - **Week 2 (ELT, Telemetry Validation & Baseline Charts):**
