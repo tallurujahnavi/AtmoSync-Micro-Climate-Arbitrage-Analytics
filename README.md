@@ -246,3 +246,19 @@ Data visualization helps understand the relationship between temperature and hum
   - Automated Slack/Email webhook arbitrage alerts
   - Orchestration & pipeline healthcheck scripts
   - Compliance export, model evaluation results, final project report & PPT outline
+
+---
+
+### 9. Final Verification & Quick-Run Commands
+
+```powershell
+# Pipeline healthcheck & scheduled end-to-end cycle
+python scripts/run_pipeline.py --healthcheck
+python scripts/run_pipeline.py --steps 24 --seed 2026
+
+# Regenerate multi-seed model evaluation report
+python scripts/evaluate_arbitrage_model.py
+
+# Run end-to-end integration & pipeline verification tests (stdlib only)
+python -m unittest tests/test_integration_pipeline.py tests/test_run_pipeline.py -v
+```

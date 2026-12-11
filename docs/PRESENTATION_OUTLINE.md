@@ -31,7 +31,7 @@
    - `AlertDispatcher` (Slack Block Kit + Email + cooldown deduplication), `scripts/run_pipeline.py` healthcheck CLI, and CSV/JSON audit export (`src/report_exporter.py`).
 9. **Observed Evaluation & Test Results**
    - Multi-seed benchmark: 96 events/run, 0 DLQ rejections, **$152,583.80** arbitrage gain across 4 containers, **12,856.3 events/sec** with `0` consumer lag.
-   - Comprehensive stdlib `unittest` suite covering every module from ingestion to UI data bundles.
+   - **90 unit & integration tests passing** across 20 stdlib `unittest` modules covering ingestion, dbt SQL contracts, spoilage kinetics, arbitrage, alerts, and UI data bundles.
 10. **Live Demo & Future Roadmap**
     - Real-time Kafka Connect / Snowpipe integration, live GPS telematics feeds, and dynamic spot-market API pricing.
 
