@@ -259,6 +259,6 @@ python scripts/run_pipeline.py --steps 24 --seed 2026
 # Regenerate multi-seed model evaluation report
 python scripts/evaluate_arbitrage_model.py
 
-# Run end-to-end integration & pipeline verification tests (stdlib only)
-python -m unittest tests/test_integration_pipeline.py tests/test_run_pipeline.py -v
+# Run all Week 2–4 unit & integration tests + healthcheck (stdlib only)
+python scripts/verify_all.py
 ```
